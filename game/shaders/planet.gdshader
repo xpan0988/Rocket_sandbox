@@ -17,18 +17,18 @@ float profile(float lon, float lod) {
 	return textureLod(terrain, vec2(lon / (2.0 * ENV_PI), 0.5), lod).r;
 }
 
-// The rim (lat = 0) is exactly the kernel profile. Toward the pole the same profile is low-passed (mip level)
-// and domain-warped by low-frequency noise, so the kernel's coasts grow into continents instead of stripes.
-float height_at(float lon, float lat) {
-	float w = smoothstep(0.0, 0.5, lat);
-	vec2 nuv = vec2(lon / (2.0 * ENV_PI) * 2.0, lat / ENV_PI * 1.3);
-	float n1 = textureLod(clouds, nuv, 2.0).r - 0.5;
-	float n2 = textureLod(clouds, nuv * 2.3 + vec2(0.41, 0.17), 1.0).r - 0.5;
-	float warp = w * (1.6 * n1 + 0.5 * n2) + w * lat * 0.9;
-	float lod = w * 4.5;
-	float a = profile(lon + warp, lod);
-	float b = profile(lon * 0.5 - warp * 1.7 + 1.3, lod + 1.0);
-	return mix(a, a * 0.6 + b * 0.6, w * 0.8);
+// The rim (lat = 0) is exactly the kernel profile; it is the only surface the 2D world has. Inward the disc is
+// a pole view with no physical counterpart, so the profile (low-passed, gently warped) hands over to a 2D
+// continent field in planet-fixed coordinates. A 1D profile swept by 2D noise draws contour rings; this does not.
+float height_at(float lon, float lat, vec2 p) {
+	float w = smoothstep(0.02, 0.4, lat);
+	float warp = w * 0.35 * (textureLod(clouds, vec2(lon / (2.0 * ENV_PI) * 2.0, lat * 0.4), 2.0).r - 0.5);
+	float rim = profile(lon + warp, w * 5.0);
+	vec2 c = p * 0.85 + vec2(0.37, 0.61);
+	float n = textureLod(clouds, c, 0.0).r * 0.5 + textureLod(clouds, c * 2.3 + vec2(0.17, 0.83), 0.0).r * 0.3
+		+ textureLod(clouds, c * 5.7 + vec2(0.71, 0.29), 0.0).r * 0.2;
+	float field = (n - 0.5) * 3.2;
+	return mix(rim, field, w);
 }
 
 void fragment() {
@@ -57,7 +57,8 @@ void fragment() {
 		float lat = acos(clamp(r, 0.0, 1.0));
 		float lon = atan(dir.x, dir.y) + env_cam.z;
 		float ndl = dot(n.xy, sun);
-		float hgt = height_at(lon, lat);
+		vec2 pf = r * vec2(sin(lon), cos(lon)); // planet-fixed disc position
+		float hgt = height_at(lon, lat, pf);
 
 		// Surface albedo
 		vec3 col;

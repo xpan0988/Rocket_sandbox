@@ -57,6 +57,10 @@ public partial class AutoTest : Node
     async Task Shot(string name)
     {
         bool was = sampling; sampling = false;
+        // Debug: --hide=Name,Name hides flight children by node name (layer isolation).
+        if (Arg("hide") is { } hide && main.CurrentFlight is { } fl)
+            foreach (var child in fl.GetChildren())
+                if (child is CanvasItem item && hide.Split(',').Contains(child.Name.ToString())) item.Visible = false;
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var img = GetViewport().GetTexture().GetImage();
         string path = Path.Combine(outDir, name + ".png");
@@ -64,6 +68,209 @@ public partial class AutoTest : Node
         Log("screenshot " + path);
         await Frames(2);
         sampling = was;
+    }
+
+    string? Arg(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}="))?.Split('=', 2)[1];
+
+
+    /// <summary>Fixed-camera screenshot matrix (docs/visual.md §8): scene × weather preset (each preset has its own
+    /// launch hour). Vessels are placed with the public Initial constructor argument and flown by normal commands.
+    /// Optional: --scenes=pad,low --weather=noon,storm --size=1600x900</summary>
+    /// <summary>The documented screenshot matrix (docs/visual.md §8): each scene under the weathers that change it.</summary>
+    static readonly (string Scene, string[] Weathers)[] ShotMatrix =
+    {
+        ("pad", new[] { "noon", "dawn", "storm", "fog" }),
+        ("low", new[] { "noon", "overcast" }),
+        ("close", new[] { "dawn", "noon" }),
+        ("clouds", new[] { "overcast", "clearing" }),
+        ("break", new[] { "overcast", "storm" }),
+        ("high", new[] { "noon", "dawn" }),
+        ("orbit", new[] { "noon", "dawn" }),
+        ("planet", new[] { "noon", "dawn" }),
+        ("reentry", new[] { "noon" }),
+        ("chute", new[] { "clearing" }),
+        ("landing", new[] { "dawn" }),
+        ("splash", new[] { "noon" }),
+    };
+
+    async Task Shots()
+    {
+        var plan = Arg("scenes") is { } only
+            ? only.Split(',').Select(sc => (sc, Arg("weather")?.Split(',') ?? Weather.Presets.Select(w => w.Id).ToArray())).ToArray()
+            : ShotMatrix;
+        foreach (var (scene, weathers) in plan)
+            foreach (var w in weathers)
+            {
+                Main.CurrentWeather = Weather.ById(w);
+                try { await ShotScene(scene, w); }
+                catch (Exception e) { Log($"{scene}-{w} FAILED {e.Message}"); }
+            }
+        main.ToWorkshop();
+    }
+
+    void Zoom(Flight f, double pxPerM) { f.Cam.TargetZoom = f.Cam.ZoomLog = Math.Log(pxPerM); }
+
+    /// <summary>Planet-fixed longitude near the pad where the kernel reports open water of at least the given depth.</summary>
+    static double WaterLongitude(Flight f, double depth)
+    {
+        for (double lon = 0.01; lon < 1; lon += 0.0005)
+            if (f.Sim.SurfaceAt(lon) is { Water: true } s && s.Depth > depth && f.Sim.SurfaceAt(lon + 0.002).Water && f.Sim.SurfaceAt(lon - 0.002).Water) return lon;
+        return 0.3;
+    }
+
+    async Task ShotScene(string scene, string weather)
+    {
+        var booster = Blueprint.Parse(GameData.Examples[0].Json, GameData.Catalog);
+        var recovery = GameData.RecoveryExample(capsuleOnly: true);
+        var planet = GameData.Worlds["scaled"];
+        double R = planet.Radius, rot = planet.Rotation;
+        Vec Surface(double lon, double h) => Gfx.Dir(lon) * (R + h);
+        Vec Spin(double lon, double h) => Gfx.Dir(lon).Tangent * ((R + h) * rot);
+        Flight Start(Blueprint bp, Initial? at = null) { main.Workshop.Visible = false; return main.Launch(bp, "scaled", at); }
+        string name = $"{scene}-{weather}";
+        double k = planet.ScaleHeight / 8500;
+        var wx = Main.CurrentWeather;
+        double top = (wx.Base + wx.Thickness) * k, bottom = wx.Base * k;
+        Flight f;
+        switch (scene)
+        {
+            case "pad":
+                f = Start(booster);
+                await Frames(20);
+                Zoom(f, f.Screen.Y * 0.5 / 60);
+                f.Stage();
+                await Seconds(0.9);
+                await Shot(name);
+                break;
+            case "low":
+                f = Start(booster, new Initial(Surface(0, 900), Gfx.Dir(0) * 160 + Spin(0, 900)));
+                await Frames(5);
+                f.Stage();
+                await Seconds(1.2);
+                Zoom(f, f.Screen.Y * 0.35 / 30);
+                await Seconds(0.8);
+                await Shot(name);
+                break;
+            case "clouds":
+            case "break":
+            {
+                double h0 = scene == "clouds" ? (bottom + top) / 2 - 120 : bottom + (top - bottom) * 0.6;
+                f = Start(booster, new Initial(Surface(0, h0), Gfx.Dir(0) * 220 + Spin(0, h0)));
+                await Frames(5);
+                f.Stage();
+                Zoom(f, scene == "clouds" ? 4 : 5);
+                if (scene == "clouds") await Seconds(0.6);
+                else
+                {
+                    // The breakthrough: the nose clears the deck top and the sun reaches the hull.
+                    var until = clock.Elapsed.TotalSeconds + 20;
+                    while (clock.Elapsed.TotalSeconds < until && (f.FocusState?.Height ?? 0) < top + 40) await Frames(1);
+                }
+                Log($"{name}: h={f.FocusState?.Height:0} cloud {bottom:0}–{top:0} shade {f.Env.CloudShade:0.00}");
+                await Shot(name);
+                break;
+            }
+            case "deck":
+                f = Start(booster, new Initial(Surface(0, top + 400), Gfx.Dir(0) * 30 + Spin(0, top + 400)));
+                await Frames(5);
+                Zoom(f, 0.5);
+                await Seconds(0.8);
+                await Shot(name);
+                break;
+            case "close":
+                f = Start(booster, new Initial(Surface(0, 3000), Gfx.Dir(0) * 200 + Spin(0, 3000)));
+                await Frames(5);
+                f.Stage();
+                Zoom(f, 24);
+                await Seconds(0.8);
+                await Shot(name);
+                break;
+            case "high":
+                f = Start(booster, new Initial(Surface(0, 6 * planet.ScaleHeight), Gfx.Dir(0.2) * 700 + Spin(0, 33000) + Gfx.Dir(0).Tangent * 600, 0.35));
+                await Frames(5);
+                f.Stage();
+                await Seconds(1.5);
+                await Shot(name);
+                break;
+            case "orbit":
+            {
+                double h = 80000, r = R + h, v = Math.Sqrt(planet.Mu / r);
+                f = Start(booster, new Initial(Surface(0.15, h), Gfx.Dir(0.15).Tangent * v, 0.15 + Math.PI / 2));
+                await Frames(10);
+                Zoom(f, f.Screen.Y / (2.2 * h));
+                await Seconds(1.5);
+                await Shot(name);
+                break;
+            }
+            case "planet":
+            {
+                double h = 80000, r = R + h, v = Math.Sqrt(planet.Mu / r);
+                f = Start(booster, new Initial(Surface(0.15, h), Gfx.Dir(0.15).Tangent * v, 0.15 + Math.PI / 2));
+                await Frames(10);
+                f.Cam.ToggleMap(f);
+                await Seconds(2.5);
+                await Shot(name);
+                break;
+            }
+            case "reentry":
+            {
+                double r = R + 62000;
+                // Heat shield (the capsule's tail) into the airflow: axis opposite to the velocity.
+                var vel = new Vec(-900, 2700);
+                f = Start(recovery, new Initial(new Vec(r, 0), vel, Math.Atan2(vel.Y, vel.X) + Math.PI));
+                await Frames(5);
+                f.SetWarp(4);
+                var end = clock.Elapsed.TotalSeconds + 60;
+                while (clock.Elapsed.TotalSeconds < end && (f.FocusState?.Height ?? 0) > 31000) await Frames(1);
+                f.SetWarp(1);
+                await Seconds(0.6);
+                Log($"{name}: h={f.FocusState?.Height:0} heating {f.FocusState?.Heating:0.0e0}");
+                await Shot(name);
+                break;
+            }
+            case "chute":
+                f = Start(recovery, new Initial(Surface(0.002, 2500), Gfx.Dir(0.002) * -110 + Spin(0.002, 2500)));
+                await Frames(5);
+                f.SetThrottle(0);
+                f.Deploy();
+                await Seconds(4.5);
+                Zoom(f, f.Screen.Y * 0.4 / 40);
+                await Seconds(0.5);
+                await Shot(name);
+                break;
+            case "landing":
+            case "splash":
+            {
+                double lon = scene == "splash" ? WaterLongitude(main.Launch(recovery, "scaled"), 20) : 0.0;
+                f = Start(recovery, new Initial(Surface(lon, 900), Gfx.Dir(lon) * -20 + Spin(lon, 900), lon));
+                await Frames(5);
+                f.SetThrottle(0);
+                f.Deploy();
+                Zoom(f, 36);
+                var end = clock.Elapsed.TotalSeconds + 90;
+                f.SetWarp(4);
+                while (clock.Elapsed.TotalSeconds < end && (f.FocusState?.Height ?? 0) > 60) await Frames(1);
+                f.SetWarp(1);
+                while (clock.Elapsed.TotalSeconds < end && (f.FocusState?.Height ?? 0) > 4) await Frames(1);
+                Log($"{name}: touchdown vertical {f.FocusState?.Vertical:0.0} m/s horizontal {f.FocusState?.Horizontal:0.0} m/s");
+                while (clock.Elapsed.TotalSeconds < end && f.FocusState is { Landed: false, Splashed: false }) await Frames(1);
+                await Seconds(1.0);
+                Log($"{name}: landed {f.FocusState?.Landed} splashed {f.FocusState?.Splashed} lon {lon:0.0000}");
+                await Shot(name);
+                break;
+            }
+        }
+    }
+
+    async Task Lab()
+    {
+        main.Workshop.Visible = false;
+        var lab = new RenderLab();
+        main.AddChild(lab);
+        Log($"renderer {RenderingServer.GetCurrentRenderingMethod()} driver {RenderingServer.GetCurrentRenderingDriverName()} · {RenderingServer.GetVideoAdapterName()} · api {RenderingServer.GetVideoAdapterApiVersion()}");
+        Log($"hdr_2d {GetViewport().UseHdr2D}");
+        await Frames(10);
+        await Shot("lab-" + RenderingServer.GetCurrentRenderingMethod());
     }
 
     void BeginSample() { frameMs.Clear(); sampling = true; }
@@ -96,6 +303,8 @@ public partial class AutoTest : Node
                 case "warp": await Warp(); break;
                 case "reentry": await Reentry(); break;
                 case "hover": await Hover(); break;
+                case "lab": await Lab(); break;
+                case "shots": await Shots(); break;
                 default: Log("unknown scenario " + scenario); break;
             }
         }
