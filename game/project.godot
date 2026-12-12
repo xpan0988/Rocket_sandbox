@@ -1,0 +1,34 @@
+; Engine configuration file.
+; Godot 4.8 .NET (mono) build. See ../README.md.
+
+config_version=5
+
+[application]
+
+config/name="Rocket Sandbox"
+config/version="0.3.0-alpha.1"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/energy_saving/keep_screen_on=true
+
+[dotnet]
+
+project/assembly_name="RocketSandbox"
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

@@ -1,0 +1,23 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <RootNamespace>RocketSandbox</RootNamespace>
+    <AssemblyName>RocketSandbox</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../src/Sim/Sim.csproj" />
+  </ItemGroup>
+
+  <!-- Mirror the repository data/ folder into res://data so exports pack it. The copy is generated and ignored by git. -->
+  <Target Name="SyncSimData" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <SimData Include="$(MSBuildThisFileDirectory)../data/**/*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SimData)" DestinationFiles="@(SimData->'$(MSBuildThisFileDirectory)data/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
