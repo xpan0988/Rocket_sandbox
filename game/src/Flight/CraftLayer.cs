@@ -149,19 +149,41 @@ public partial class VapourLayer : Node2D
     }
 }
 
-/// <summary>Exhaust plumes (alpha-blended gradient). Length follows thrust; the plume widens as ambient pressure drops.</summary>
+/// <summary>Exhaust plumes: one shader strip per firing engine (shaders/plume.gdshader), plus a point light per plume
+/// that lights the hull, the pad and the smoke. Length follows thrust; the plume widens as ambient pressure drops.</summary>
 public partial class PlumeLayer : Node2D
 {
+    public const int MaxLights = 12;
     readonly Flight f;
+    readonly PointLight2D[] lights = new PointLight2D[MaxLights];
+    /// <summary>This frame's plumes as smoke lights: screen px (x, y), radius px, intensity.</summary>
+    public readonly System.Collections.Generic.List<Vector4> Sources = new();
+    readonly System.Collections.Generic.List<(double Power, Vector2 At, float Radius, float Height, Color Color)> candidates = new();
+
     public PlumeLayer(Flight f)
     {
         this.f = f;
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plume.gdshader") };
+        mat.SetShaderParameter("noise", ProcTex.Noise);
+        Material = mat;
+        var tex = new GradientTexture2D
+        {
+            Width = 256, Height = 256, Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(0.5f, 0f),
+            Gradient = new Gradient { Colors = new[] { Colors.White, new Color(1, 1, 1, 0.35f), new Color(1, 1, 1, 0) }, Offsets = new[] { 0f, 0.35f, 1f } },
+        };
+        for (int i = 0; i < MaxLights; i++)
+        {
+            lights[i] = new PointLight2D { Texture = tex, Enabled = false, RangeItemCullMask = PartArt.LightBit, BlendMode = Light2D.BlendModeEnum.Add };
+            AddChild(lights[i]);
+        }
     }
 
     public override void _Draw()
     {
         var v = f.View;
-        double flicker = 1 + 0.06 * Math.Sin(f.RenderTime * 47) + 0.04 * Math.Sin(f.RenderTime * 83 + 1);
+        candidates.Clear();
+        Sources.Clear();
         foreach (var pose in f.Poses.Values)
         {
             if (pose.Length * v.Scale < 4) continue;
@@ -172,113 +194,168 @@ public partial class PlumeLayer : Node2D
                 var d = part.Def;
                 double max = Math.Max(d.Sea, d.Vacuum);
                 double power = Math.Sqrt(Math.Clamp(e.Thrust / max, 0, 1.2));
+                bool solid = d.Kind == PartKind.Solid;
                 var axis = part.Axis;
-                var thrustDir = axis.Rotate(e.Gimbal);
-                var exhaust = thrustDir * -1;
+                var exhaust = axis.Rotate(e.Gimbal) * -1;
                 var side = exhaust.Tangent;
-                bool vac = d.Vacuum > d.Sea * 1.25;
-                double exit = d.Width / 2 * (vac ? 0.98 : 0.82);
-                var origin = part.Pos - axis * (d.Height / 2);
-                double spread = 1 + 2.8 * Math.Pow(1 - ratio, 1.6);           // under-expanded in thin air
-                double length = d.Width * (2.2 + 5.5 * power) * (1 + 0.7 * (1 - ratio)) * flicker;
-                Vector2 P(double along, double across) => v.ToScreen(origin + exhaust * along + side * across);
-                float thin = (float)(1 - ratio);
-                float alpha = (float)Math.Clamp(power, 0.2, 1);
-                // Outer flame: orange at the nozzle fading to transparent red; bluer and wider in vacuum.
-                var hot = new Color(1f, 0.62f + 0.2f * thin, 0.22f + 0.55f * thin, 0.92f * alpha);
-                var mid = new Color(1f, 0.42f + 0.25f * thin, 0.12f + 0.6f * thin, 0.55f * alpha);
-                var tip = new Color(0.95f, 0.25f + 0.3f * thin, 0.1f + 0.6f * thin, 0f);
-                var outer = new[] { P(0, 0), P(0, -exit), P(length * 0.45, -exit * spread * 1.35), P(length, -exit * spread * 0.5), P(length * 1.08, 0), P(length, exit * spread * 0.5), P(length * 0.45, exit * spread * 1.35), P(0, exit) };
-                Gfx.Fan(this, outer, new[] { hot, hot, mid, tip, tip, tip, mid, hot });
-                // Core: white-yellow, short.
-                var core = new Color(1f, 0.97f, 0.85f, 0.95f * alpha);
-                var coreEnd = new Color(1f, 0.85f, 0.5f, 0f);
-                var corePts = new[] { P(0, 0), P(0, -exit * 0.85), P(length * 0.22, -exit * 0.55 * spread), P(length * 0.45, 0), P(length * 0.22, exit * 0.55 * spread), P(0, exit * 0.85) };
-                Gfx.Fan(this, corePts, new[] { core, core, new Color(core, 0.6f * alpha), coreEnd, new Color(core, 0.6f * alpha), core });
-                // Shock diamonds in dense air
-                if (ratio > 0.35 && power > 0.3)
-                    for (int i = 1; i <= 4; i++)
-                    {
-                        double at = length * (0.12 + 0.13 * i);
-                        double r = exit * (0.45 - 0.06 * i);
-                        Gfx.Fan(this, new[] { P(at - r * 1.4, 0), P(at, r), P(at + r * 1.4, 0), P(at, -r) }, new Color(1, 0.95f, 0.8f, (float)(0.55 * ratio)));
-                    }
-                // Nozzle glow
-                Gfx.Fan(this, Gfx.Circle(P(0, 0), (float)(exit * 1.6 * v.Scale), 16), new Color(1, 0.6f, 0.3f, 0.25f * (float)power));
+                double exit = d.Geometry.Exit > 0 ? d.Geometry.Exit / 2 : d.Width * 0.4;
+                double thin = 1 - Math.Clamp(ratio, 0, 1);
+                double length = Math.Max(d.Width, exit * 2) * (2.2 + 5.5 * power) * (1 + 0.7 * thin) * (solid ? 1.25 : 1);
+                double L = Math.Min(63.5, length / exit);
+                var origin = part.Pos - axis * (d.Geometry.Length / 2);
+                // Strip around the envelope (same profile as the shader, plus margin).
+                const int N = 10;
+                var outer = new Vector2[N + 1]; var inner = new Vector2[N + 1];
+                var uo = new Vector2[N + 1]; var ui = new Vector2[N + 1];
+                for (int i = 0; i <= N; i++)
+                {
+                    double t = (double)i / N, a = t * L;
+                    double w = (1 + thin * (0.8 + 4.5 * thin) * Math.Pow(t, 0.55) + 0.35 * t) * 1.25 + 0.3;
+                    outer[i] = v.ToScreen(origin + exhaust * (a * exit) - side * (w * exit));
+                    inner[i] = v.ToScreen(origin + exhaust * (a * exit) + side * (w * exit));
+                    uo[i] = new Vector2((float)a, (float)-w);
+                    ui[i] = new Vector2((float)a, (float)w);
+                }
+                var data = new Color((float)power, (float)Math.Clamp(ratio, 0, 1), solid ? 1 : 0, (float)(L / 64));
+                Gfx.StripUV(this, outer, inner, uo, ui, data);
+
+                // Light: placed a little downstream; vacuum flames are faint and light little.
+                double energy = power * (solid ? 2.2 : 1.4) * (solid ? 1 : 0.3 + 0.7 * (1 - thin));
+                var at = v.ToScreen(origin + exhaust * (length * 0.18));
+                float radius = (float)Math.Max(length * v.Scale * 1.3, 30);
+                var col = solid ? new Color(1f, 0.78f, 0.5f) : Gfx.Mix(new Color(1f, 0.55f, 0.25f), new Color(0.6f, 0.55f, 1f), thin * thin);
+                candidates.Add((energy, at, radius, (float)Math.Max(exit * v.Scale * 3, 6), col));
             }
+        }
+        candidates.Sort((a, b) => b.Power.CompareTo(a.Power));
+        for (int i = 0; i < MaxLights; i++)
+        {
+            var l = lights[i];
+            if (i >= candidates.Count) { l.Enabled = false; continue; }
+            var c = candidates[i];
+            l.Enabled = true;
+            l.Position = c.At;
+            l.TextureScale = c.Radius / 128f;
+            l.Energy = (float)c.Power;
+            l.Color = c.Color;
+            l.Height = c.Height;
+            if (Sources.Count < 8) Sources.Add(new Vector4(c.At.X, c.At.Y, c.Radius * 0.5f, (float)c.Power));
         }
     }
 }
 
-/// <summary>Additive re-entry plasma, driven by VesselState.Heating and Mach.</summary>
+/// <summary>Re-entry heating, part by part from PartState: plasma hugs each part's windward face in proportion to
+/// its Exposure and local Heating (a shadowed part stays dark), the bow-shock sheath wraps the exposed front,
+/// and hot hull metal glows by Temperature. Additive and HDR, so it blooms.</summary>
 public partial class GlowLayer : Node2D
 {
     readonly Flight f;
     public GlowLayer(Flight f)
     {
         this.f = f;
-        Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+        Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/glow.gdshader") };
     }
 
+    /// <summary>Vessel-level plasma (unshadowed): used for the sound and the particle trail.</summary>
     public static double PlasmaIntensity(VesselState s) => Gfx.Smooth(5e6, 8e7, s.Heating) * Gfx.Smooth(4.0, 6.0, s.Mach);
+
+    /// <summary>Per-part plasma: local, shadow-aware heating times the windward exposure.</summary>
+    public static double PartPlasma(VesselState s, PartState p) => Gfx.Smooth(5e6, 8e7, p.Heating) * Math.Clamp(p.Exposure, 0, 1) * Gfx.Smooth(4.0, 6.0, s.Mach);
+
+    /// <summary>Approximate blackbody colour (HDR) of hot metal.</summary>
+    public static Color Incandescence(double kelvin)
+    {
+        double k = Gfx.Smooth(850, 2600, kelvin);
+        if (k <= 0) return new Color(0, 0, 0, 0);
+        var c = Gfx.Mix(new Color(0.9f, 0.12f, 0.02f), new Color(1f, 0.55f, 0.18f), Gfx.Smooth(1100, 1900, kelvin));
+        c = Gfx.Mix(c, new Color(1f, 0.85f, 0.6f), Gfx.Smooth(1900, 2800, kelvin));
+        return c * (float)(k * k * 0.75);
+    }
 
     public override void _Draw()
     {
         var v = f.View;
+        double flickT = f.RenderTime;
         foreach (var pose in f.Poses.Values)
         {
-            double I = PlasmaIntensity(pose.S);
-            if (I <= 0.01 || pose.Length * v.Scale < 3) continue;
+            if (pose.Length * v.Scale < 3) continue;
             var air = pose.Vel - f.Earth.Surface(pose.Pos);
             if (air.Length < 1) continue;
             var front = air * (1 / air.Length);
             var side = front.Tangent;
-            // Extent of the vessel along the airflow and across it.
+            double vesselI = 0;
+            foreach (var p in pose.Parts)
+            {
+                double I = PartPlasma(pose.S, p.Part);
+                var hot = Incandescence(p.Part.Temperature);
+                double r = Math.Max(p.Def.Width, p.Def.Height) / 2;
+                if (hot.A > 0 && p.Part.Exposure > 0.02)
+                {
+                    // Glowing skin on the windward half of the part.
+                    var c = v.ToScreen(p.Pos + front * (r * 0.3));
+                    Gfx.Fan(this, Gfx.Circle(c, (float)(r * 0.85 * v.Scale), 18), hot with { A = (float)(0.45 * Math.Clamp(p.Part.Exposure * 1.5, 0, 1)) });
+                }
+                if (I <= 0.01) continue;
+                vesselI = Math.Max(vesselI, I);
+                double flick = 1 + 0.08 * Math.Sin(flickT * 53 + p.Part.Id) + 0.05 * Math.Sin(flickT * 91 + 2 * p.Part.Id);
+                // Cap of compressed, glowing air pressed against the windward face, with a short wake off each side.
+                const int N = 13;
+                var arcIn = new Vector2[N]; var arcOut = new Vector2[N];
+                var cIn = new Color[N]; var cOut = new Color[N];
+                for (int i = 0; i < N; i++)
+                {
+                    double t = -1 + 2.0 * i / (N - 1);
+                    double ang = t * 1.35;
+                    var dir = front * Math.Cos(ang) + side * Math.Sin(ang);
+                    double back = Math.Max(0, Math.Abs(t) - 0.6) * r * 2.5 * flick;
+                    var at = p.Pos + dir * (r * 0.95) - front * back;
+                    arcIn[i] = v.ToScreen(at);
+                    arcOut[i] = v.ToScreen(at + dir * (r * (0.35 + 0.4 * I) * flick));
+                    float fade = (float)Math.Pow(1 - Math.Abs(t) * 0.85, 1.2);
+                    cIn[i] = new Color(1f, 0.55f, 0.3f, (float)(0.8 * I * fade));
+                    cOut[i] = new Color(0.8f, 0.2f, 0.08f, 0);
+                }
+                Gfx.Strip(this, arcOut, arcIn, cOut, cIn);
+            }
+            if (vesselI <= 0.01) continue;
+            // Bow-shock sheath and the ionised wake, scaled by the most exposed part.
             double ahead = double.MinValue, behind = double.MaxValue, half = 0.5;
             foreach (var p in pose.Parts)
             {
-                var d = p.Pos - pose.Pos;
+                var dd = p.Pos - pose.Pos;
                 double r = Math.Max(p.Def.Width, p.Def.Height) / 2;
-                double along = d.X * front.X + d.Y * front.Y, across = Math.Abs(d.X * side.X + d.Y * side.Y);
+                double along = dd.Dot(front), across = Math.Abs(dd.Dot(side));
                 ahead = Math.Max(ahead, along + r * 0.6);
                 behind = Math.Min(behind, along - r * 0.6);
                 half = Math.Max(half, across + Math.Min(p.Def.Width, p.Def.Height) / 2);
             }
             double length = Math.Max(ahead - behind, half * 2);
-            double flick = 1 + 0.06 * Math.Sin(f.RenderTime * 47 + pose.Id) + 0.04 * Math.Sin(f.RenderTime * 83 + 2 * pose.Id);
-            const int N = 25;
-            // Bow-shock sheath: a parabola wrapped around the leading end, trailing back past the tail and fading out.
+            double flk = 1 + 0.06 * Math.Sin(flickT * 47 + pose.Id) + 0.04 * Math.Sin(flickT * 83 + 2 * pose.Id);
+            const int M = 25;
             for (int layer = 0; layer < 2; layer++)
             {
-                double gap = (layer == 0 ? 0.35 : 0.9) * half * flick, width = (layer == 0 ? 0.6 : 1.8) * half * flick;
-                double tail = length * (layer == 0 ? 0.9 : 1.6) * (0.7 + 0.3 * I);
-                var hot = layer == 0 ? new Color(1f, 0.82f, 0.55f, (float)(0.8 * I)) : new Color(1f, 0.42f, 0.15f, (float)(0.6 * I));
-                var inner = new Vector2[N]; var outer = new Vector2[N];
-                var ci = new Color[N]; var co = new Color[N];
-                for (int i = 0; i < N; i++)
+                double gap = (layer == 0 ? 0.3 : 0.75) * half * flk, width = (layer == 0 ? 0.45 : 1.3) * half * flk;
+                double tail = length * (layer == 0 ? 1.1 : 2.4) * (0.7 + 0.3 * vesselI);
+                var hot = layer == 0 ? new Color(0.9f, 0.52f, 0.28f, (float)(0.7 * vesselI)) : new Color(0.55f, 0.17f, 0.12f, (float)(0.45 * vesselI));
+                var inner = new Vector2[M]; var outer = new Vector2[M]; var under = new Vector2[M];
+                var ci = new Color[M]; var co = new Color[M];
+                for (int i = 0; i < M; i++)
                 {
-                    double t = -1 + 2.0 * i / (N - 1);
+                    double t = -1 + 2.0 * i / (M - 1);
                     double back = tail * t * t, spread = (half + gap) * t * (1 + 0.6 * Math.Abs(t));
                     var at = pose.Pos + front * (ahead + gap - back) + side * spread;
-                    var normal = front * (1 - Math.Abs(t)) * 1.0 + side * (Math.Sign(t) * Math.Abs(t) * 1.4);
+                    var normal = front * (1 - Math.Abs(t)) + side * (Math.Sign(t) * Math.Abs(t) * 1.4);
                     double nl = Math.Max(1e-6, normal.Length);
                     inner[i] = v.ToScreen(at);
                     outer[i] = v.ToScreen(at + normal * (width / nl));
+                    under[i] = v.ToScreen(at - normal * (width * 0.7 / nl));
                     float fade = (float)Math.Pow(1 - Math.Abs(t), 1.3);
                     ci[i] = hot with { A = hot.A * fade };
                     co[i] = hot with { A = 0 };
                 }
+                // Brightest along the shock line, fading both outward and inward.
                 Gfx.Strip(this, outer, inner, co, ci);
-                // Inner fill between the sheath and the hull, softer.
-                var fill = new Color[N];
-                var hull = new Vector2[N];
-                for (int i = 0; i < N; i++)
-                {
-                    double t = -1 + 2.0 * i / (N - 1);
-                    hull[i] = v.ToScreen(pose.Pos + front * (ahead - tail * 0.5 * t * t) + side * (half * t));
-                    fill[i] = ci[i] with { A = ci[i].A * 0.5f };
-                }
-                if (layer == 0) Gfx.Strip(this, inner, hull, ci, fill);
+                Gfx.Strip(this, inner, under, ci, co);
             }
         }
     }

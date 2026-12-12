@@ -40,6 +40,7 @@ public sealed partial class Fx
             };
             Node = new MultiMeshInstance2D { Multimesh = mm, Texture = Gfx.Soft };
             if (additive) Node.Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+            else Node.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/smoke.gdshader") };
         }
 
         public bool Full => Count >= Items.Length;
@@ -120,8 +121,8 @@ public sealed partial class Fx
 
     public Fx(Flight f) { this.f = f; shardLayer = new ShardLayer(this); }
 
-    public void AddBackTo(Node parent) => parent.AddChild(smoke.Node);
-    public void AddFrontTo(Node parent) { parent.AddChild(glow.Node); parent.AddChild(shardLayer); }
+    public void AddBackTo(Node parent) { smoke.Node.Name = "Smoke"; parent.AddChild(smoke.Node); }
+    public void AddFrontTo(Node parent) { glow.Node.Name = "Sparks"; shardLayer.Name = "Shards"; parent.AddChild(glow.Node); parent.AddChild(shardLayer); }
 
     double R() => rng.NextDouble();
     double S() => rng.NextDouble() * 2 - 1;
@@ -146,6 +147,15 @@ public sealed partial class Fx
         Flash = Math.Max(0, Flash - realDt * 3);
         smoke.Render(v, f.Screen);
         glow.Render(v, f.Screen);
+        // Plume light on the smoke (sources gathered by the plume layer last frame).
+        if (smoke.Node.Material is ShaderMaterial sm)
+        {
+            var src = f.Crafts.Plumes.Sources;
+            var arr = new Vector4[8];
+            for (int i = 0; i < src.Count && i < 8; i++) arr[i] = src[i];
+            sm.SetShaderParameter("plumes", arr);
+            sm.SetShaderParameter("plume_count", Math.Min(src.Count, 8));
+        }
         shardLayer.QueueRedraw();
     }
 
@@ -170,7 +180,7 @@ public sealed partial class Fx
                 var air = f.Earth.Surface(nozzle);
 
                 // Flame turbulence (additive) in and out of the atmosphere.
-                int flames = Count(dt * 70 * power);
+                int flames = Count(dt * 70 * power * (1 - ratio)); // the plume shader carries the flame in dense air
                 for (int i = 0; i < flames && !glow.Full; i++)
                 {
                     double along = R();
@@ -186,7 +196,8 @@ public sealed partial class Fx
                 }
                 if (dens <= 0.002) continue;
                 // Exhaust smoke trail: spawned along the path travelled this frame so it stays continuous at speed.
-                int puffs = Count(dt * 34 * Math.Pow(power, 0.7) * Math.Sqrt(dens));
+                bool solid = d.Kind == PartKind.Solid;
+                int puffs = Count(dt * (solid ? 60 : 34) * Math.Pow(power, 0.7) * Math.Sqrt(dens));
                 for (int i = 0; i < puffs && !smoke.Full; i++)
                 {
                     double along = R();
@@ -196,8 +207,8 @@ public sealed partial class Fx
                         Pos = Gfx.Lerp(prevNozzle, nozzle, along) + exhaust * (d.Width * (1 + 2 * R())) + Jitter(d.Width * 0.4),
                         Vel = pose.Vel + exhaust * (20 + 30 * R()) + Jitter(5),
                         Life = (float)(6 + 6 * R()),
-                        Size0 = (float)(d.Width * 1.2), Size1 = (float)(d.Width * (5 + 4 * R())),
-                        C0 = new Color(shade, shade * 0.97f, shade * 0.93f, (float)(0.55 * Math.Min(1, dens * 1.5))),
+                        Size0 = (float)(d.Width * (solid ? 1.8 : 1.2)), Size1 = (float)(d.Width * (solid ? 8 + 5 * R() : 5 + 4 * R())),
+                        C0 = new Color(shade, shade * 0.97f, shade * 0.93f, (float)((solid ? 0.85 : 0.5) * Math.Min(1, dens * 1.5))),
                         C1 = new Color(shade * 0.9f, shade * 0.9f, shade * 0.92f, 0),
                         Drag = 0.9f, Sink = 0.35f,
                     });
