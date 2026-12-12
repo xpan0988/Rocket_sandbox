@@ -1,0 +1,132 @@
+{
+  "Version": 1,
+  "World": "scaled",
+  "Blueprint": {
+    "Version": 1,
+    "Nodes": [
+      {
+        "Id": 1,
+        "Type": "pod",
+        "Parent": 0,
+        "Socket": "",
+        "Plug": ""
+      },
+      {
+        "Id": 2,
+        "Type": "tank",
+        "Parent": 1,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 3,
+        "Type": "vac",
+        "Parent": 2,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 4,
+        "Type": "joint",
+        "Parent": 3,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 5,
+        "Type": "tank",
+        "Parent": 4,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 6,
+        "Type": "tank",
+        "Parent": 5,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 7,
+        "Type": "sea",
+        "Parent": 6,
+        "Socket": "bottom",
+        "Plug": "top"
+      }
+    ]
+  },
+  "Steps": [
+    {
+      "When": "Time",
+      "Threshold": 0,
+      "Commands": [
+        {
+          "Kind": "Stage",
+          "Value": 0
+        },
+        {
+          "Kind": "Throttle",
+          "Value": 1
+        },
+        {
+          "Kind": "Sas",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "When": "Time",
+      "Threshold": 20,
+      "Commands": [
+        {
+          "Kind": "Throttle",
+          "Value": 0
+        },
+        {
+          "Kind": "Stage",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "When": "Height",
+      "Threshold": 47000,
+      "Commands": [
+        {
+          "Kind": "Pitch",
+          "Value": 0.05
+        }
+      ]
+    },
+    {
+      "When": "AngleAbove",
+      "Threshold": 1.59,
+      "Commands": [
+        {
+          "Kind": "Pitch",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "When": "DescendingSpeed",
+      "Threshold": 100,
+      "Commands": [
+        {
+          "Kind": "Throttle",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "When": "Periapsis",
+      "Threshold": 70000,
+      "Commands": [
+        {
+          "Kind": "Throttle",
+          "Value": 0
+        }
+      ]
+    }
+  ]
+}

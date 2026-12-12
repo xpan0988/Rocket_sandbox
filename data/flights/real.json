@@ -1,0 +1,146 @@
+{
+  "Version": 1,
+  "World": "real",
+  "Blueprint": {
+    "Version": 1,
+    "Nodes": [
+      {
+        "Id": 1,
+        "Type": "pod",
+        "Parent": 0,
+        "Socket": "",
+        "Plug": ""
+      },
+      {
+        "Id": 2,
+        "Type": "long",
+        "Parent": 1,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 3,
+        "Type": "vac",
+        "Parent": 2,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 4,
+        "Type": "joint",
+        "Parent": 3,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 5,
+        "Type": "long",
+        "Parent": 4,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 6,
+        "Type": "long",
+        "Parent": 5,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 7,
+        "Type": "long",
+        "Parent": 6,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 8,
+        "Type": "long",
+        "Parent": 7,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 9,
+        "Type": "sea",
+        "Parent": 8,
+        "Socket": "bottom",
+        "Plug": "top"
+      }
+    ]
+  },
+  "Steps": [
+    {
+      "When": "Time",
+      "Threshold": 0,
+      "Commands": [
+        {
+          "Kind": "Stage",
+          "Value": 0
+        },
+        {
+          "Kind": "Throttle",
+          "Value": 1
+        },
+        {
+          "Kind": "Sas",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "When": "Time",
+      "Threshold": 200,
+      "Commands": [
+        {
+          "Kind": "Throttle",
+          "Value": 0
+        },
+        {
+          "Kind": "Stage",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "When": "Height",
+      "Threshold": 105000,
+      "Commands": [
+        {
+          "Kind": "Pitch",
+          "Value": 0.05
+        }
+      ]
+    },
+    {
+      "When": "AngleAbove",
+      "Threshold": 1.65,
+      "Commands": [
+        {
+          "Kind": "Pitch",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "When": "DescendingSpeed",
+      "Threshold": 400,
+      "Commands": [
+        {
+          "Kind": "Throttle",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "When": "Periapsis",
+      "Threshold": 180000,
+      "Commands": [
+        {
+          "Kind": "Throttle",
+          "Value": 0
+        }
+      ]
+    }
+  ]
+}

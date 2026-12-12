@@ -1,6 +1,7 @@
 namespace Sim;
 
 public readonly record struct Initial(Vec Position,Vec Velocity,double Angle=0,double Spin=0);
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ActionKind>))]
 public enum ActionKind { Throttle,Pitch,Sas,Stage,Warp,Focus }
 public readonly record struct Command(ActionKind Kind,double Value=0);
 public enum EventKind { Ignition,Shutdown,FuelDepleted,MaxQ,Supersonic,Subsonic,EnterAir,ExitAir,Destroyed,Split,Landing,Liftoff,Stage,Focus,Rejected }
