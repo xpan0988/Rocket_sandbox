@@ -35,7 +35,14 @@ public sealed partial class Simulation
         Orbit.Measure(Earth,b.R,b.V) is {Period:not null} o &&
         o.Periapsis>Math.Max(Earth.AtmosphereHeight,Earth.Terrain+b.Extent);
     public bool CanWarp=>Active is {} b && SafeOrbit(b);
-    bool Rails(Craft b)=> (b.Id!=Focus || Warp>4) && SafeOrbit(b);
+    bool Rails(Craft b)
+    {
+        if(b.Id==Focus)return Warp>4 && SafeOrbit(b);
+        if(b.Grounded || b.Powered || b.R.Length-Earth.Radius<=Earth.AtmosphereHeight)return false;
+        var orbit=Orbit.Measure(Earth,b.R,b.V);
+        // A returning ellipse may coast until the atmosphere. Radial paths have no ellipse basis.
+        return orbit.Period.HasValue && orbit.Eccentricity<1 && orbit.PeriapsisPosition.Length>0;
+    }
     public Initial? Locate(int id)=>fleet.Find(b=>b.Id==id) is {} b?new(b.R,b.V,b.Angle,b.Spin):null;
     public Precision Mode(int id)
     {
@@ -51,7 +58,7 @@ public sealed partial class Simulation
             events.Add(new(Time,EventKind.Rejected,Focus));
         }
         // A ballistic fragment must still see every contact tick during player warp.
-        int stride=Warp>4 && fleet.All(Rails)?Warp:1;
+        int stride=Warp>4 && fleet.All(SafeOrbit)?Warp:1;
         for(int i=0;i<Warp;i+=stride)
         {
             double dt=Step*stride;

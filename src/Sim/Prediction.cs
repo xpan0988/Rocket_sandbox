@@ -36,12 +36,13 @@ public sealed partial class Simulation
         }
         // Cutoff preview: use a private copy and the same drag/attitude integrator.
         var copy=new Craft(0,b.Parts.Select(p=>p.Copy()).ToList())
-            {R=b.R,V=b.V,Angle=b.Angle,Spin=b.Spin};
+            {R=b.R,V=b.V,Angle=b.Angle,Spin=b.Spin,Sas=b.Sas,Hold=b.Hold,Pitch=b.Pitch};
         int stride=Math.Max(1,limit/samples);
         for(int i=1;i<=limit;i++)
         {
             copy.Integrate(Earth,Time+(i-1)*Step,Step);
-            bool hit=Clearance(copy.R,Time+i*Step)<=0;
+            bool hit=copy.R.Length-Earth.Radius<=Earth.Terrain+copy.Extent &&
+                copy.Parts.Any(p=>Gap(copy,p,Time+i*Step,out _)<=0);
             if(hit || i%stride==0 || i==limit)points.Add(copy.R);
             if(hit)return new(points.AsReadOnly(),true,false);
         }

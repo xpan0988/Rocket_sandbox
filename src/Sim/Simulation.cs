@@ -27,7 +27,9 @@ public sealed partial class Simulation
         var errors=blueprint.Validate();
         if(errors.Count>0)throw new ArgumentException(string.Join(", ",errors));
         stages=blueprint.Stages();
-        Craft body=new(1,blueprint.Ordered().Select(n=>new Piece(n)).ToList());
+        Craft body=new(1,blueprint.Ordered().Select(n=>new Piece(n with {
+            Part=n.Part with { Ports=new Dictionary<string,Port>(n.Part.Ports) }
+        })).ToList());
         body.Measure();
         if(start is {} s)
         {
@@ -39,6 +41,7 @@ public sealed partial class Simulation
             body.R=new(earth.Radius-foot,0);body.V=earth.Surface(body.R);body.Spin=earth.Rotation;body.Grounded=true;
         }
         body.InAir=body.R.Length-earth.Radius<earth.AtmosphereHeight;
+        body.LastMach=(body.V-earth.Surface(body.R)).Length/earth.Sound;
         fleet.Add(body);
     }
     public void Submit(Command command)

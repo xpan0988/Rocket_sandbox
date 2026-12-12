@@ -20,7 +20,9 @@ public sealed record Definition(string Id, PartKind Kind, double Dry, double Wid
                (p.Kind==PartKind.Engine && (p.Flow<=0 || p.Vacuum<=0)) ||
                (p.Kind==PartKind.Tank && p.Capacity<=0)) throw new JsonException(p.Id);
         }
-        return items.ToDictionary(p=>p.Id);
+        return items.ToDictionary(p=>p.Id,p=>p with {
+            Ports=new System.Collections.ObjectModel.ReadOnlyDictionary<string,Port>(new Dictionary<string,Port>(p.Ports))
+        });
     }
 }
 public sealed record Mount(int Id,string Type,int Parent=0,string Socket="",string Plug="");

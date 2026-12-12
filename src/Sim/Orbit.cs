@@ -16,7 +16,16 @@ public sealed record Orbit(double Periapsis, double? Apoapsis, double Eccentrici
         double near = h * h / body.Mu / (1 + e);
         double inverseA = 2 / radius - v.Dot(v) / body.Mu;
         if (inverseA <= 0)
-            return new(near - body.Radius, null, e, null, axis * near, null);
+        {
+            double? until=null;
+            if(r.Dot(v)<=0 && inverseA<0 && e>1)
+            {
+                double length=-1/inverseA;
+                double anomalyH=Math.Asinh(r.Dot(v)/(e*Math.Sqrt(body.Mu*length)));
+                until=(anomalyH-e*Math.Sinh(anomalyH))*Math.Sqrt(length*length*length/body.Mu);
+            }
+            return new(near - body.Radius, null, e, null, axis * near, null){ToPeriapsis=until};
+        }
 
         double a = 1 / inverseA;
         double far = 2 * a - near;

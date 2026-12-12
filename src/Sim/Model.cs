@@ -24,7 +24,7 @@ public readonly record struct Vec(double X, double Y)
 public readonly record struct Air(double Density, double Pressure, double Temperature, Vec Wind);
 
 public sealed record Planet(double Radius, double SurfaceGravity, double AtmosphereHeight,
-    double ScaleHeight, double Density, double Pressure, double Temperature,double Rotation=0,int Seed=7,double Terrain=0,double Sound=340)
+    double ScaleHeight, double Density, double Pressure, double Temperature,double Rotation=.00025,int Seed=7,double Terrain=0,double Sound=340)
 {
     public double Mu => SurfaceGravity * Radius * Radius;
 

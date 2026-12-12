@@ -36,7 +36,7 @@ public sealed partial class Simulation
         foreach(var group in groups)
         {
             var body=result.Count==0?b:new Craft(nextCraft++,group.ToList())
-                {Angle=b.Angle,Spin=b.Spin,InAir=b.InAir,Stage=b.Stage};
+                {Angle=b.Angle,Spin=b.Spin,InAir=b.InAir,Stage=b.Stage,LastMach=b.LastMach,Peak=b.Peak};
             body.Parts=group.ToList();
             body.Measure();
             var offset=(body.Center-center).Rotate(b.Angle);
@@ -51,6 +51,22 @@ public sealed partial class Simulation
         return result;
     }
 
+    double Gap(Craft b,Piece p,double time,out double speed)
+    {
+        var u=new Vec(1,0).Rotate(b.Angle+p.N.Angle);
+        var arm=b.Arm(p);
+        speed=-1;
+        double deepest=double.PositiveInfinity;
+        for(int i=0;i<4;i++)
+        {
+            var point=arm+u*((i%2-.5)*p.D.Height)+u.Tangent*((i/2-.5)*p.D.Width);
+            var r=b.R+point;
+            double gap=Clearance(r,time);
+            deepest=Math.Min(deepest,gap);
+            if(gap<=0)speed=Math.Max(speed,(b.V+point.Tangent*b.Spin-Earth.Surface(r)).Length);
+        }
+        return deepest;
+    }
     partial void Contact(Craft b)
     {
         if(b.R.Length-Earth.Radius>Earth.Terrain+b.Extent)return;
@@ -58,18 +74,7 @@ public sealed partial class Simulation
         List<Piece> hits=[];
         foreach(var p in b.Parts)
         {
-            var u=new Vec(1,0).Rotate(b.Angle+p.N.Angle);
-            var arm=b.Arm(p);
-            double speed=-1;
-            for(int i=0;i<4;i++)
-            {
-                var point=arm+u*((i%2-.5)*p.D.Height)+u.Tangent*((i/2-.5)*p.D.Width);
-                var r=b.R+point;
-                double gap=Clearance(r,Time);
-                if(gap>0)continue;
-                deepest=Math.Min(deepest,gap);
-                speed=Math.Max(speed,(b.V+point.Tangent*b.Spin-Earth.Surface(r)).Length);
-            }
+            deepest=Math.Min(deepest,Gap(b,p,Time,out double speed));
             if(speed>p.D.Tolerance)hits.Add(p);
         }
         if(deepest>0)return;
