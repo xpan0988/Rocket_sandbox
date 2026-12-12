@@ -21,6 +21,8 @@ public partial class BuildCanvas : Control
     {
         this.ws = ws;
         ClipContents = true;
+        Material = PartArt.Material(true);
+        LightMask = PartArt.LightBit;
         MouseFilter = MouseFilterEnum.Stop;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -221,7 +223,13 @@ public partial class BuildCanvas : Control
     public void DrawPart(View v, Definition d, Vec pos, double angle, Color tint, double fuel)
     {
         double c = Math.Cos(angle), s = Math.Sin(angle);
-        PartArt.Draw(this, d, (x, y) => v.ToScreen(new Vec(pos.X + x * c - y * s, pos.Y + x * s + y * c)), v.Scale, fuel, tint);
+        var origin = v.ToScreen(pos);
+        var xf = PartArt.Frame(origin, v.Offset(c, s) - v.Center, v.Offset(-s, c) - v.Center);
+        var look = PartLook.Default;
+        look.Fuel = fuel;
+        look.Tint = tint;
+        look.Outer = Math.Sign(pos.Y) < 0 ? -1 : 1;
+        PartArt.Draw(this, d, xf, v.Scale, look);
     }
 
     public static Color StageBadge(Definition d) => d.Kind switch

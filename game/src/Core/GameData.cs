@@ -57,7 +57,6 @@ public static class GameData
         Examples.Add(("示例：伞降回收舱", RecoveryExample().ToJson()));
     }
 
-    /// <summary>Core stage with two radial boosters; staging is customised so core and boosters light together.</summary>
     /// <summary>Built-in example: liquid core, two solid side boosters with nose caps, vacuum upper stage.</summary>
     public static Blueprint BoosterExample()
     {
@@ -84,17 +83,25 @@ public static class GameData
         return b;
     }
 
-    /// <summary>Recovery example: capsule with chute and heat shield on a single liquid stage with landing legs.</summary>
-    public static Blueprint RecoveryExample()
+    /// <summary>Recovery example: a liquid stage under a capsule with chute, heat shield and landing legs.
+    /// The capsule separates before the chute opens, so it comes down light enough for the legs.
+    /// <paramref name="capsuleOnly"/> gives just the capsule (used by the screenshot scenes).</summary>
+    public static Blueprint RecoveryExample(bool capsuleOnly = false)
     {
         var b = new Blueprint(Catalog);
         int pod = b.Add("pod");
         int chute = b.Add("silk", pod, "top", "bottom");
         int tile = b.Add("tile", pod, "bottom");
-        int tank = b.Add("tank", tile, "bottom");
+        b.Symmetry(pod, "strut", 2);
+        if (capsuleOnly)
+        {
+            b.CustomStages = new List<int[]> { new[] { chute } };
+            return b;
+        }
+        int joint = b.Add("joint", tile, "bottom");
+        int tank = b.Add("tank", joint, "bottom");
         int sea = b.Add("sea", tank, "bottom");
-        b.Symmetry(tank, "strut", 2);
-        b.CustomStages = new List<int[]> { new[] { sea }, new[] { chute } };
+        b.CustomStages = new List<int[]> { new[] { sea }, new[] { joint }, new[] { chute } };
         return b;
     }
 

@@ -57,6 +57,7 @@ public partial class Flight : Node
 
     public WorldLayer World = null!;
     public CraftLayer Crafts = null!;
+    public VapourLayer Vapour = null!;
     public Fx Fx = null!;
     public MapLayer Map = null!;
     public Hud Hud = null!;
@@ -83,16 +84,19 @@ public partial class Flight : Node
     {
         Post = new WorldEnvironment { Environment = PostEnvironment(), Name = "Post" };
         AddChild(Post);
-        SunLight = new DirectionalLight2D { Name = "Sun", Height = 0.25f, Energy = 1, BlendMode = Light2D.BlendModeEnum.Add };
+        SunLight = new DirectionalLight2D { Name = "Sun", Height = 0.25f, Energy = 1, BlendMode = Light2D.BlendModeEnum.Add, RangeItemCullMask = PartArt.LightBit };
         AddChild(SunLight);
         World = new WorldLayer(this);
         Fx = new Fx(this);
         Crafts = new CraftLayer(this);
         Map = new MapLayer(this);
+        Crafts.Name = "Crafts"; Crafts.Plumes.Name = "Plumes"; Crafts.Glow.Name = "Glow";
         AddChild(World);
         Fx.AddBackTo(this);
         AddChild(Crafts.Plumes);
         AddChild(Crafts);
+        Vapour = new VapourLayer(this) { Name = "Vapour" };
+        AddChild(Vapour);
         Fx.AddFrontTo(this);
         AddChild(Crafts.Glow);
         AddChild(World.Front);
@@ -270,7 +274,7 @@ public partial class Flight : Node
         Fx.Step(SimDelta, delta);
         Sound.UpdateEngine(this, delta);
         World.Refresh();
-        Crafts.QueueRedraw(); Crafts.Plumes.QueueRedraw(); Crafts.Glow.QueueRedraw();
+        Crafts.QueueRedraw(); Vapour.QueueRedraw(); Crafts.Plumes.QueueRedraw(); Crafts.Glow.QueueRedraw();
         Map.QueueRedraw();
         Hud.Refresh(delta);
     }
@@ -342,7 +346,7 @@ public partial class Flight : Node
     {
         // The sun is a DirectionalLight2D whose direction is the shared sun direction on screen.
         var sd = Env.SunScreen;
-        SunLight.Rotation = Mathf.Atan2(-sd.Y, -sd.X) + Mathf.Pi / 2;
+        SunLight.Rotation = Mathf.Atan2(-sd.Y, -sd.X) + Mathf.Pi / 2; // verified with the close-up shot: lit side faces the sun
         var c = Env.SunColor;
         float energy = Math.Max(c.R, Math.Max(c.G, c.B));
         SunLight.Color = energy > 1e-4f ? new Color(c.R / energy, c.G / energy, c.B / energy) : Colors.Black;

@@ -60,6 +60,7 @@ public partial class Workshop : Control
         var bg = new ColorRect { Color = new Color(0.035f, 0.045f, 0.065f) };
         bg.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(bg);
+        AddChild(PartArt.StudioLight());
         var margin = new MarginContainer();
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 12);

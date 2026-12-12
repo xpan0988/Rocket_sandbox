@@ -17,7 +17,13 @@ public partial class CraftLayer : Node2D
         this.f = f;
         Plumes = new PlumeLayer(f);
         Glow = new GlowLayer(f);
+        Material = PartArt.Material(false);
+        LightMask = PartArt.LightBit;
     }
+
+    // Presentation-only memory per part: when a canopy changed state (inflation animation) and peak heat (char).
+    readonly System.Collections.Generic.Dictionary<int, (Canopy State, double Since)> canopies = new();
+    readonly System.Collections.Generic.Dictionary<int, double> burn = new();
 
     public override void _Draw()
     {
@@ -27,8 +33,7 @@ public partial class CraftLayer : Node2D
             double px = pose.Length * v.Scale;
             if (px < 4) continue; // map icon instead (MapLayer)
             if (!OnScreen(v, pose.Pos, pose.Length)) continue;
-            foreach (var p in pose.Parts) DrawPart(v, p);
-            if (pose.Id == f.Curr.Focus) Condensation(v, pose);
+            foreach (var p in pose.Parts) DrawPart(v, pose, p);
         }
     }
 
@@ -59,14 +64,55 @@ public partial class CraftLayer : Node2D
         return c.X > -r && c.Y > -r && c.X < f.Screen.X + r && c.Y < f.Screen.Y + r;
     }
 
-    void DrawPart(View v, PartPose p)
+    void DrawPart(View v, Pose pose, PartPose p)
     {
         double c = Math.Cos(p.Angle), s = Math.Sin(p.Angle);
         var d = p.Def;
-        double fuel = GameData.FuelFraction(d, p.Part);
+        var axis = new Vec(c, s);
+        var tangent = new Vec(-s, c);
         // Camera-relative in double, then to float.
-        double ox = p.Pos.X - v.Camera.X, oy = p.Pos.Y - v.Camera.Y;
-        PartArt.Draw(this, d, (x, y) => v.Offset(ox + x * c - y * s, oy + x * s + y * c), v.Scale, fuel, Colors.White);
+        var origin = v.Offset(p.Pos.X - v.Camera.X, p.Pos.Y - v.Camera.Y);
+        var xf = PartArt.Frame(origin, v.Offset(c, s) - v.Center, v.Offset(-s, c) - v.Center);
+        var look = PartLook.Default;
+        look.Fuel = GameData.FuelFraction(d, p.Part);
+        look.Half = p.Part.FairingHalf;
+        look.Compression = p.Part.Compression;
+        double side = (p.Pos - pose.Pos).Dot(tangent);
+        look.Outer = side < -0.05 ? -1 : 1;
+        if (d.Kind == PartKind.Chute)
+        {
+            var state = p.Part.Canopy;
+            if (!canopies.TryGetValue(p.Part.Id, out var cs) || cs.State != state) canopies[p.Part.Id] = cs = (state, f.RenderTime);
+            look.Canopy = state;
+            look.Inflation = Math.Clamp((f.RenderTime - cs.Since) / 1.6, 0, 1);
+            var air = pose.Vel - f.Earth.Surface(p.Pos);
+            if (air.Length > 1)
+            {
+                var trail = air * (-1 / air.Length);
+                look.Trail = new Vector2((float)trail.Dot(axis), (float)trail.Dot(tangent));
+            }
+        }
+        if (d.Kind == PartKind.Shield || d.HeatFactor < 0.5)
+        {
+            burn.TryGetValue(p.Part.Id, out double b);
+            b = Math.Max(b, Gfx.Smooth(700, 2400, p.Part.Temperature));
+            burn[p.Part.Id] = b;
+            look.Burn = b;
+        }
+        PartArt.Draw(this, d, xf, v.Scale, look);
+    }
+}
+
+/// <summary>Unlit vapour effects drawn over the hull: the transonic condensation collar.</summary>
+public partial class VapourLayer : Node2D
+{
+    readonly Flight f;
+    public VapourLayer(Flight f) { this.f = f; }
+
+    public override void _Draw()
+    {
+        foreach (var pose in f.Poses.Values)
+            if (pose.Id == f.Curr.Focus && pose.Length * f.View.Scale >= 4) Condensation(f.View, pose);
     }
 
     /// <summary>Prandtl–Glauert style vapour collar near Mach 1 in dense air.</summary>

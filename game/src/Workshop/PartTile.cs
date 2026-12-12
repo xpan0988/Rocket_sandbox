@@ -17,6 +17,8 @@ public partial class PartTile : Control
         this.ws = ws;
         Def = def;
         CustomMinimumSize = new Vector2(230, 66);
+        Material = PartArt.Material(true);
+        LightMask = PartArt.LightBit;
         MouseFilter = MouseFilterEnum.Stop;
         MouseEntered += () => { hover = true; QueueRedraw(); };
         MouseExited += () => { hover = false; QueueRedraw(); };
@@ -81,7 +83,10 @@ public partial class PartTile : Control
         double scale = 50 / Math.Max(Def.Height, Def.Width);
         scale = Math.Min(scale, 26);
         var c = new Vector2(40, Size.Y / 2);
-        PartArt.Draw(this, Def, (x, y) => c + new Vector2((float)(y * scale), (float)(-x * scale)), scale, Def.Amount > 0 ? 1 : -1, Colors.White);
+        var look = PartLook.Default;
+        look.Fuel = Def.Amount > 0 ? 1 : -1;
+        if (Def.Kind == PartKind.Chute) look.Canopy = Canopy.Packed;
+        PartArt.Draw(this, Def, PartArt.Frame(c, new Vector2(0, (float)-scale), new Vector2((float)scale, 0)), scale, look);
         Gfx.Text(this, new Vector2(82, 27), GameData.PartName(Def.Id), 18, UiKit.Text);
         Gfx.Text(this, new Vector2(82, 50), Summary(), 13, UiKit.Dim);
     }
