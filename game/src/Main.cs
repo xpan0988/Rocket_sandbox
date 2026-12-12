@@ -8,6 +8,7 @@ namespace RocketSandbox;
 public partial class Main : Node
 {
     public static Main Instance { get; private set; } = null!;
+    Flight? flight;
 
     public override void _Ready()
     {
@@ -27,12 +28,32 @@ public partial class Main : Node
             GD.PushError(e.ToString());
             return;
         }
-        var info = UiKit.Label($"已载入 {GameData.Catalog.Count} 种零件、{GameData.Worlds.Count} 个星球尺度", 22, UiKit.Text);
-        info.Position = new Vector2(40, 40);
-        info.Theme = theme;
-        AddChild(info);
+        // The workshop arrives in a later step; fly the scaled example directly.
+        CallDeferred(nameof(LaunchExample));
         GD.Print($"Rocket Sandbox {ProjectSettings.GetSetting("application/config/version")} · Godot {Engine.GetVersionInfo()["string"]} · data {GameData.Source}");
     }
+
+    void LaunchExample() => Launch(Blueprint.Parse(GameData.Examples[1].Json, GameData.Catalog), "scaled");
+
+    public Flight? CurrentFlight => flight;
+
+    public Flight Launch(Blueprint blueprint, string world, Initial? start = null)
+    {
+        flight?.QueueFree();
+        // Parse a copy so later edits never alias the running flight's design data.
+        var copy = Blueprint.Parse(blueprint.ToJson(), GameData.Catalog);
+        flight = new Flight(copy, world, GameData.Worlds[world], start);
+        AddChild(flight);
+        return flight;
+    }
+
+    public void Relaunch()
+    {
+        if (flight == null) return;
+        Launch(flight.Design, flight.WorldId);
+    }
+
+    public void ToWorkshop() => Relaunch();
 
     public override void _UnhandledInput(InputEvent e)
     {
