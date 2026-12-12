@@ -1,0 +1,13 @@
+{
+  "Radius": 500000,
+  "SurfaceGravity": 9.8,
+  "AtmosphereHeight": 45000,
+  "ScaleHeight": 5500,
+  "Density": 1.2,
+  "Pressure": 101325,
+  "Temperature": 288,
+  "Rotation": 0.00025,
+  "Seed": 17,
+  "Terrain": 250,
+  "Sound": 340
+}

@@ -21,10 +21,12 @@ public readonly record struct Vec(double X, double Y)
 public readonly record struct Air(double Density, double Pressure, double Temperature, Vec Wind);
 
 public sealed record Planet(double Radius, double SurfaceGravity, double AtmosphereHeight,
-    double ScaleHeight, double Density, double Pressure, double Temperature)
+    double ScaleHeight, double Density, double Pressure, double Temperature,double Rotation=0,int Seed=7,double Terrain=0,double Sound=340)
 {
     public double Mu => SurfaceGravity * Radius * Radius;
 
+    public Vec Surface(Vec r)=>r.Tangent*Rotation;
+    public Vec Gravity(Vec r)=>r*(-Mu/(r.Dot(r)*r.Length));
     public Air Atmosphere(Vec position, double time)
     {
         double height = Math.Max(0, position.Length - Radius);
