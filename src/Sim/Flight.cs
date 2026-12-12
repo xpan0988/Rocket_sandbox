@@ -12,7 +12,7 @@ public sealed class Flight
 {
     private readonly Planet body;
     private Vehicle craft;
-    private readonly Blueprint? blueprint;
+    private readonly LegacyBlueprint? blueprint;
     private int stage;
     private double angle, spin;
     private readonly double maxStep;
@@ -33,7 +33,7 @@ public sealed class Flight
         fuel = craft.Fuel;
     }
 
-    public Flight(Scenario scenario, Blueprint blueprint)
+    public Flight(Scenario scenario, LegacyBlueprint blueprint)
         : this(scenario with { Vehicle = blueprint.Active(blueprint.StageCount - 1).Vehicle })
     {
         this.blueprint = blueprint;

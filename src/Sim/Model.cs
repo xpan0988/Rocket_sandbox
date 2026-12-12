@@ -4,8 +4,12 @@ namespace Sim;
 
 public readonly record struct Vec(double X, double Y)
 {
+    public double Cross(Vec b) => X*b.Y-Y*b.X;
+    public Vec Rotate(double angle) => this*Math.Cos(angle)+Tangent*Math.Sin(angle);
+    [System.Text.Json.Serialization.JsonIgnore]
     public double Length => Math.Sqrt(Dot(this));
     public double Dot(Vec b) => X * b.X + Y * b.Y;
+    [System.Text.Json.Serialization.JsonIgnore]
     public Vec Tangent => new(-Y, X);
     public static Vec operator +(Vec a, Vec b) => new(a.X + b.X, a.Y + b.Y);
     public static Vec operator -(Vec a, Vec b) => new(a.X - b.X, a.Y - b.Y);

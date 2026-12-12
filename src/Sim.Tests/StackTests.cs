@@ -4,7 +4,7 @@ public class StackTests
 {
     private static string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
     private static readonly Scenario Demo = Scenario.Parse(Read("demo.json"));
-    private static readonly Blueprint Stack = Blueprint.Parse(Read("stack.json"));
+    private static readonly LegacyBlueprint Stack = LegacyBlueprint.Parse(Read("stack.json"));
 
     [Fact]
     public void ActiveTanksDrainAndCenterMovesForward()
@@ -75,6 +75,6 @@ public class StackTests
     public void RejectsMissingSeparatorPodTankOrEngine()
     {
         foreach (var kind in new[] { PartKind.Separator, PartKind.Pod, PartKind.Tank, PartKind.Engine })
-            Assert.Throws<ArgumentException>(() => new Blueprint(Stack.Parts.Where(p => p.Kind != kind)));
+            Assert.Throws<ArgumentException>(() => new LegacyBlueprint(Stack.Parts.Where(p => p.Kind != kind)));
     }
 }

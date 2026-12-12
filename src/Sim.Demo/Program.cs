@@ -11,7 +11,7 @@ try
 {
     string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name));
     var world = Scenario.Parse(Read("demo.json"));
-    var stack = Blueprint.Parse(Read("stack.json"));
+    var stack = LegacyBlueprint.Parse(Read("stack.json"));
     var flight = new Flight(world, stack);
     void Show(IReadOnlyList<FlightEvent> events)
     {
