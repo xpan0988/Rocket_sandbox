@@ -1,33 +1,27 @@
-# rocket-sandbox（工作代号）
+# rocket-sandbox
 
-一款 2D 太空火箭沙盒游戏。灵感来自 Spaceflight Simulator：自己拼火箭、发射、入轨；长期目标是从地球一路走向火星和太空殖民，属于近未来的轻度科幻。
+2D 太空火箭沙盒。首发 PC 平台为 Windows 和 macOS，表现层采用 Godot 4 + C#。
 
-> 名字是工作代号，正式名称待定。
+**0.2.0-alpha.1 · V1 模拟内核**。当前仓库可运行无画面试飞。表现层由 Claude / Claude Code 负责，V1 尚未完成。
 
-## 当前状态
+## 本地运行
 
-V1 内核开发中。运行 `dotnet test` 或 `dotnet run --project src/Sim.Demo`。
+仓库解决方案、测试和 Demo 需要 .NET 10 SDK，独立的 [Sim](src/Sim/Sim.csproj) 目标为 `net8.0`。从仓库根目录运行以下命令，首次还原需要 NuGet 访问。
 
-| 类别 | 状态 |
-|---|---|
-| 设计方向 | 已确定（见 `docs/design.md`） |
-| 架构原则 | 已确定（见 `docs/architecture.md`） |
-| 引擎 | Godot 4 + C# |
-| 模拟内核 | 未开始 |
-| 表现层 | 未开始 |
-| 可运行版本 | 无 |
+```sh
+dotnet build -c Release
+dotnet test -c Release
+dotnet run --project src/Sim.Demo -c Release -- scaled
+dotnet run --project src/Sim.Demo -c Release -- real
+```
 
-## 一句话定位
+不指定场景时默认使用缩小比例地球。看到 `ORBIT` 且进程退出码为 0 表示试飞脚本已执行完成，前台载具满足稳定滑行条件。控制台和回归测试共用 [飞行脚本](data/flights) 与 [零件目录](data/parts/catalog.json)。
 
-轻度科幻，轻到中度工程，重模拟，高正反馈。核心是沙盒的好玩：造、飞、炸、改。
+Windows 已执行构建、测试和两套脚本。Demo 和测试项目已从 Windows 交叉构建到 osx-arm64 与 osx-x64。macOS 实机和 Godot 联调待验证。
 
-## 文档
+## 入口
 
-- [`docs/design.md`](docs/design.md)：设计支柱、玩法原则、自动化、表现目标、搁置的想法
-- [`docs/architecture.md`](docs/architecture.md)：技术决策、分层、模拟层与表现层的接口草案、分工
-- [`docs/roadmap.md`](docs/roadmap.md)：分层路线图，以及 V1 的范围和验收标准
-- [`docs/decisions.md`](docs/decisions.md)：决策记录（已定、默认采纳、推迟、待定）
-
-## 平台
-
-首发 PC：Windows 和 macOS。单机，不做联机。
+- [架构、构型与模拟接口](docs/architecture.md)
+- [试飞与脚本说明](docs/trial.txt)
+- [设计](docs/design.md) · [决策](docs/decisions.md) · [路线图和验收](docs/roadmap.md)
+- [版本记录](CHANGELOG.md) · [项目版本](Directory.Build.props)

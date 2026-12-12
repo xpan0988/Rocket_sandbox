@@ -1,1 +1,16 @@
-在 Windows 或 macOS 安装 .NET 10 SDK，在仓库根目录运行 dotnet run --project src/Sim.Demo -- --check。
+无画面试飞 · 0.2.0-alpha.1
+
+在 Windows 或 macOS 安装 .NET 10 SDK，在仓库根目录运行
+dotnet run -c Release --project src/Sim.Demo -- scaled
+dotnet run -c Release --project src/Sim.Demo -- real
+
+输出包括模拟秒数、已执行指令组数、离地高度、相对地表的垂直和水平速度、惯性角、远近地点高度及事件。单位为秒、米、米每秒、弧度。最后一行 ORBIT 表示脚本结束且前台载具满足上轨条件，INCOMPLETE 表示未达成。最多运行 120000 次 Tick。
+
+data/flights 下的 JSON 是唯一的试飞指令来源。Version 为 1，World 选 scaled 或 real，Blueprint 内嵌版本化零件树，Steps 按数组顺序等待条件。每次 FlightScript.Tick 最多提交一组 Commands，组内命令按顺序在同一步边界应用。不要再对同一实例额外调用 Advance。
+
+When 可取 Time、Height、AngleAbove、AngleBelow、DescendingSpeed、Periapsis、Apoapsis。Threshold 用 SI 单位。AngleBelow 与 DescendingSpeed 分别表示惯性角或径向速度小于等于阈值，其他条件使用大于等于。角度范围为正负 π，经过边界时不会自动展开。开放轨道没有远地点。
+
+例如以下指令组会等待远地点高度达到指定阈值再关闭油门。
+{"When":"Apoapsis","Threshold":80000,"Commands":[{"Kind":"Throttle","Value":0}]}
+
+脚本只使用与玩家相同的分级、油门、俯仰和 SAS 命令。更改零件和星球参数后应重新检查两套试飞。data/stack.json 仅作旧格式迁移样本。
