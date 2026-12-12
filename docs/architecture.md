@@ -150,3 +150,64 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 | 真实热通量、跨音速区间起止、独立夹具事件 | 规划中，当前为受热指标、音速穿越和起飞事件 |
 | 进入其他天体的引力影响球 | 规划中，V1 只有地球 |
 | Godot 联调、表现层手动飞行验收、macOS 实机测试 | 未验证 |
+
+## 表现层（game/）
+
+0.3.0-alpha.1 起，`game/` 是 Godot 4.8 .NET 项目（`Godot.NET.Sdk/4.8.0`，`net10.0`，GL Compatibility 渲染器）。它只引用 [Sim.csproj](../src/Sim/Sim.csproj)，通过 `Submit(Command)` 写入，通过 `Advance()`、`State`、`Frame`、`Predict()`、`TerrainHeight()` 以及 `Blueprint` 的公开方法读取。没有反射，不访问 `internal` 成员，也不复制物理公式。所有图形由代码绘制，没有外部美术资源。
+
+### 场景与节点
+
+`scenes/Main.tscn` 只挂一个 `Main` 节点，其余节点都在代码中创建。
+
+```
+Main                      载入数据，切换装配间 / 飞行，F12 截图
+├─ Workshop (Control)     零件栏、BuildCanvas、统计、StagePanel、保存与打开
+└─ Flight (Node2D)        持有 Simulation，每帧推进并分发事件
+   ├─ WorldLayer          天空、星空、视差雾带、星球 LOD 地形与晨昏线、发射塔、云
+   ├─ Fx                  烟、蒸汽、尾迹、爆炸碎片（MultiMesh 粒子池）
+   ├─ PlumeLayer          尾焰（随环境压强变宽）
+   ├─ CraftLayer          按 PartState 逐件绘制载具与残骸
+   ├─ GlowLayer           再入等离子体（加色混合）
+   ├─ CloudFront          最低云层与雨，盖在火箭前面
+   ├─ MapLayer            轨道预测线、Ap / Pe 标记、撞击点、载具图标
+   ├─ CameraRig           连续缩放、跟随、推背滞后与震动
+   ├─ SoundBank           程序化音频
+   └─ Hud (CanvasLayer)   数据面板、油门、分级燃料、触屏按钮、提示、说明
+```
+
+`src/Core` 放共用工具：`View`（坐标换算）、`Gfx`（三角扇、条带）、`PartArt`（零件形状）、`UiKit`（主题与大按钮）、`Fmt`（单位格式）、`Controls`（输入映射）、`GameData`（数据读取）。`src/Debug/AutoTest.cs` 是命令行回归脚本，见 README。
+
+### 模拟循环与插值
+
+每帧调用一次 `Advance(min(delta, 0.1))`。内核以固定 `Simulation.Step` 推进，返回的 `Frame.Interpolation` 表示当前时刻落在最后一步内的比例。表现层保存前后两次 `WorldState`，按渲染时刻 `Curr.Time − Step·Warp·(1 − Interpolation)` 对位置、角度和零件位姿插值。`Frame.Events` 逐条处理，只用来触发一次性的效果：点火冲击、分离、爆炸、提示和音效。持续状态（推力、动压、受热）每帧从 `VesselState` 读取。
+
+命令只在玩家输入变化时提交。俯仰只发 -1、0、+1，或触屏 / 自动测试给出的连续值；绝对值小于 0.01 时归零。原因是内核在 `Pitch != 0` 时拒绝 4× 以上的时间加速。
+
+### 坐标换算
+
+模拟坐标是以地心为原点的 `double` 米。表现层从不把绝对坐标交给 Godot。每帧先选定相机中心（`double`），所有点都相对它求差，再乘以像素比例，然后才转成 `float`。所以即使在真实比例地球上，近处零件也是亚毫米精度。`View` 同时保存相机朝上方向 `Up`：火箭视角下取当地垂线，地图视角下逐渐转为固定方向。
+
+屏幕约定是当地「上」朝上、东（顺行方向）朝右。内核的角度正方向是 X→Y，在这一约定下表现为屏幕上的顺时针，所以右键 / D 提交 `Pitch +1`。这与架构文档中「Y 指向右侧」一致，是一次镜像，不改变任何物理量。
+
+### 预测频率
+
+`Predict()` 只在地图因子大于 0.02 时调用。在大气中预测走数值积分，成本约为每零件每步 0.5 µs，所以频率和步数都有预算：
+
+| 情形 | 频率 |
+|---|---|
+| 大气内 | 5 Hz |
+| 真空中发动机工作 | 10 Hz |
+| 真空中滑行 | 1 Hz（轨道是解析的） |
+| 油门、俯仰、分级、焦点变化 | 下一帧立即重算 |
+
+`limit` 参数自适应：初值为 `clamp(6000 / (0.5·零件数), 150, 3000)`。数值预测超过 6 ms 或被截断时按比例缩小，最低 150 步，最高 6000 步。
+
+### 数据打包
+
+`data/` 位于 `res://` 之外，不复制进仓库的 `game/`。`RocketSandbox.csproj` 的 `SyncSimData` 目标在每次构建前把 `../data/**/*.json` 同步到 `game/data/`（已 gitignore）。运行时 `GameData` 在编辑器中优先读取仓库的 `data/`，导出版读取 `res://data/`。`export_presets.cfg` 用 `include_filter="data/*.json, data/**/*.json"` 把这些文件打进 `.pck`，Windows 与 macOS 共用同一套路径，没有平台分支。导出前先 `dotnet build` 一次，确保 `game/data/` 是最新的。
+
+### 已知限制
+
+- Godot 4.8 在本机 `--headless` 下执行 `--export-release` 或 `--import` 会段错误，带窗口执行正常（见 README）。
+- Godot 的 C# 导出需要 `game/RocketSandbox.sln`（Godot 只识别 `.sln`）。仓库根的 `RocketSandbox.slnx` 也包含了 game 项目，`dotnet build` 与 `dotnet test` 不依赖 Godot 编辑器。
+- 上节表格中「Godot 联调、表现层手动飞行验收、macOS 实机测试」一行属于内核文档，本次未改动。Windows 联调和手动飞行已完成，macOS 实机仍未验证，详见 [路线图](roadmap.md)。
