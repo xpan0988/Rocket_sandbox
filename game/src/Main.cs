@@ -39,6 +39,8 @@ public partial class Main : Node
 
     /// <summary>Weather for the next flight: a preset chosen on the pad or in the workshop (visual only).</summary>
     public static Weather CurrentWeather = Weather.Default;
+    /// <summary>Draw a fresh random weather at every launch.</summary>
+    public static bool RandomWeather;
     public Flight? CurrentFlight => flight;
 
     public Flight Launch(Blueprint blueprint, string world, Initial? start = null)
@@ -47,6 +49,7 @@ public partial class Main : Node
         if (workshop != null) { workshop.Visible = false; workshop.ProcessMode = ProcessModeEnum.Disabled; }
         // Parse a copy so later edits never alias the running flight's design data.
         var copy = Blueprint.Parse(blueprint.ToJson(), GameData.Catalog);
+        if (RandomWeather) CurrentWeather = Weather.Random(System.Environment.TickCount);
         flight = new Flight(copy, world, GameData.Worlds[world], start);
         AddChild(flight);
         return flight;

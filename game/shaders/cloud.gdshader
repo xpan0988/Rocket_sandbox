@@ -19,10 +19,13 @@ float density(float s, float alt) {
 	float u = s / ENV_PERIOD;
 	// Tops billow, bases are flatter.
 	float tops = texture(noise, vec2(u * 6.0, 0.13)).r;
-	float top = base + thick * (0.45 + 0.6 * tops);
+	// Cauliflower turrets at the scale of a rocket climbing out (features of ~100–300 m; the noise texture
+	// holds about ten features per repeat).
+	float turret = texture(noise, vec2(u * 14.0, 0.53)).r * 0.7 + texture(noise, vec2(u * 40.0, 0.29)).r * 0.3;
+	float top = base + thick * (0.86 + 0.2 * tops) + min(thick * 0.18, 260.0 * k) * (turret - 0.5) * 2.0;
 	float bottom = base + thick * 0.06 * texture(noise, vec2(u * 11.0, 0.71)).r;
 	float vy = (alt - bottom) / max(top - bottom, 1.0);
-	float shape = smoothstep(0.0, 0.12, vy) * smoothstep(1.0, 0.55, vy);
+	float shape = smoothstep(0.0, 0.12, vy) * smoothstep(1.0, 0.93, vy);
 	vec2 uv = vec2(u * 9.0, alt / (2400.0 * k));
 	float n = texture(noise, uv).r * 0.62 + texture(noise, uv * vec2(3.0, 2.6) + vec2(0.37, 0.11)).r * 0.28
 			+ texture(noise, uv * vec2(8.0, 7.0) + vec2(0.71, 0.4)).r * 0.1;

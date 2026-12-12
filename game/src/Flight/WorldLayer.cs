@@ -133,6 +133,8 @@ public partial class WorldLayer : Node2D
             var r = ridges[i];
             r.Fit(size);
             double fade = (1 - Gfx.Smooth(1500 * k * (1 + i), 6000 * k * (1 + i), h)) * (1 - globe);
+            // Above a closed deck the far mountains sink into the sea of cloud.
+            fade *= 1 - Gfx.Smooth(0.6, 0.9, env.W.Cover) * Gfx.Smooth(env.CloudTop - 100 * k, env.CloudTop + 300 * k, h);
             r.Visible = fade > 0.01;
             r.Set("fade", fade);
             r.Set("base_lon", (float)Math.IEEERemainder(camLon * RidgeLayers[i].Scroll + i * 2.1, Math.Tau));

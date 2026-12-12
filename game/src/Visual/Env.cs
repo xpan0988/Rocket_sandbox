@@ -100,9 +100,9 @@ public sealed class Env
 
         // Eye adaptation: aim the average lit surface at mid grey, within limits, ~1.5 s time constant.
         double lum = 0.2126 * (SunColor.R * 0.35 + Ambient.R * 2.5) + 0.7152 * (SunColor.G * 0.35 + Ambient.G * 2.5) + 0.0722 * (SunColor.B * 0.35 + Ambient.B * 2.5);
-        double target = Math.Clamp(0.36 / Math.Max(lum, 1e-3), 1, 2.4);
+        double target = Math.Clamp(0.36 / Math.Max(lum, 1e-3), 1, 3.5);
         Exposure += (target - Exposure) * Math.Min(1, realDelta / 1.5);
-        if (f.Curr.Time < 0.5) Exposure = target;
+        if (f.Curr.Time < 0.5 || Exposure <= 0) Exposure = target;
         UpdateLightning(f, realDelta);
         Ambient += new Color(0.55f, 0.6f, 0.8f) * (float)(Flash * 1.5);
 

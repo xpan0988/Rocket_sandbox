@@ -37,4 +37,22 @@ public sealed record Weather(
             Wind = w.Wind + (rng.NextDouble() - 0.5) * 6,
         };
     }
+
+    /// <summary>Weather picker shared by the workshop and the pad: every preset, then 随机 (a new random
+    /// variation at each launch). <paramref name="changed"/> runs after Main's choice is updated.</summary>
+    public static Godot.OptionButton Picker(Action? changed = null)
+    {
+        var pick = new Godot.OptionButton { CustomMinimumSize = new Godot.Vector2(140, UiKit.ButtonHeight), FocusMode = Godot.Control.FocusModeEnum.None, TooltipText = "天气与发射时刻（只影响画面）" };
+        pick.AddThemeFontSizeOverride("font_size", 16);
+        foreach (var w in Presets) pick.AddItem(w.Name);
+        pick.AddItem("随机天气");
+        pick.Select(Main.RandomWeather ? Presets.Length : Math.Max(0, Array.FindIndex(Presets, w => Main.CurrentWeather.Id.StartsWith(w.Id, StringComparison.Ordinal))));
+        pick.ItemSelected += i =>
+        {
+            Main.RandomWeather = i >= Presets.Length;
+            Main.CurrentWeather = Main.RandomWeather ? Random(System.Environment.TickCount) : Presets[i];
+            changed?.Invoke();
+        };
+        return pick;
+    }
 }

@@ -109,6 +109,7 @@ public partial class Workshop : Control
         foreach (var id in GameData.WorldIds) worldPick.AddItem(GameData.WorldName(id));
         worldPick.ItemSelected += i => { Ed.Checkpoint(); Ed.World = GameData.WorldIds[i]; Changed(); };
         bar.AddChild(worldPick);
+        bar.AddChild(Weather.Picker());
         bar.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         bar.AddChild(UiKit.Button("帮助", ShowHelp, 62, 16));
 

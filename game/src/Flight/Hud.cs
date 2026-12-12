@@ -110,6 +110,10 @@ public partial class Hud : CanvasLayer
 
         // Session (bottom-right)
         var session = new VBoxContainer();
+        // Weather can be changed on the pad until launch.
+        weatherPick = Weather.Picker(() => f.SetWeather(Main.CurrentWeather));
+        weatherPick.CustomMinimumSize = new Vector2(140, UiKit.ButtonHeight);
+        session.AddChild(weatherPick);
         session.AddChild(UiKit.Button("重新发射", () => Main.Instance.CallDeferred(nameof(Main.Relaunch)), 140, 17));
         session.AddChild(UiKit.Button("回装配间", () => Main.Instance.CallDeferred(nameof(Main.ToWorkshop)), 140, 17));
         session.AddChild(UiKit.Button("操作说明", ToggleHelp, 140, 17));
@@ -233,8 +237,11 @@ public partial class Hud : CanvasLayer
         while (toasts.GetChildCount() > 4) { var old = toasts.GetChild(0); toasts.RemoveChild(old); old.QueueFree(); }
     }
 
+    OptionButton weatherPick = null!;
+
     public void Refresh(double delta)
     {
+        weatherPick.Visible = !f.Launched;
         foreach (var c in toasts.GetChildren())
             if (c is Label l)
             {

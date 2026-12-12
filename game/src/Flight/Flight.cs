@@ -342,6 +342,14 @@ public partial class Flight : Node
         return env;
     }
 
+    /// <summary>Change the weather (pad only, visual): the environment adapts immediately.</summary>
+    public void SetWeather(Weather w)
+    {
+        Env.W = w;
+        Env.Exposure = 0; // re-seed eye adaptation
+        World.Refresh();
+    }
+
     void UpdateLights()
     {
         // The sun is a DirectionalLight2D whose direction is the shared sun direction on screen.
