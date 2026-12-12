@@ -32,6 +32,7 @@ public partial class Main : Node
         workshop = new Workshop { Theme = theme };
         AddChild(workshop);
         GD.Print($"Rocket Sandbox {ProjectSettings.GetSetting("application/config/version")} · Godot {Engine.GetVersionInfo()["string"]} · data {GameData.Source}");
+        AutoTest.Begin(this);
     }
 
     public Workshop Workshop => workshop!;
