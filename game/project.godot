@@ -8,7 +8,7 @@ config_version=5
 config/name="Rocket Sandbox"
 config/version="0.3.0-alpha.1"
 run/main_scene="res://scenes/Main.tscn"
-config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 config/icon="res://icon.svg"
 
 [display]
@@ -29,6 +29,54 @@ pointing/emulate_mouse_from_touch=true
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+viewport/hdr_2d=true
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+
+env_view={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_cam={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_planet={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_disc={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_sun={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_sun_color={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_ambient={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_cloud={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_weather={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_time={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+env_tint={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

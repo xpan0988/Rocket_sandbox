@@ -92,6 +92,39 @@ public static class Gfx
         RenderingServer.CanvasItemAddTriangleArray(ci.GetCanvasItem(), idx.ToArray(), pts, cols);
     }
 
+    /// <summary>Quad strip with per-vertex UVs, for shader-drawn strips (terrain, water, plumes).</summary>
+    public static void StripUV(CanvasItem ci, Vector2[] outer, Vector2[] inner, Vector2[] outerUv, Vector2[] innerUv, Color? color = null)
+    {
+        int n = Math.Min(outer.Length, inner.Length);
+        if (n < 2) return;
+        var pts = new Vector2[n * 2];
+        var uvs = new Vector2[n * 2];
+        var cols = new Color[n * 2];
+        Array.Fill(cols, color ?? Colors.White);
+        idx.Clear();
+        for (int i = 0; i < n; i++)
+        {
+            pts[2 * i] = outer[i]; pts[2 * i + 1] = inner[i];
+            uvs[2 * i] = outerUv[i]; uvs[2 * i + 1] = innerUv[i];
+            if (i + 1 < n)
+            {
+                int a = 2 * i;
+                idx.Add(a); idx.Add(a + 1); idx.Add(a + 2);
+                idx.Add(a + 1); idx.Add(a + 3); idx.Add(a + 2);
+            }
+        }
+        RenderingServer.CanvasItemAddTriangleArray(ci.GetCanvasItem(), idx.ToArray(), pts, cols, uvs);
+    }
+
+    /// <summary>Convex polygon with UVs.</summary>
+    public static void FanUV(CanvasItem ci, Vector2[] pts, Vector2[] uvs, Color[] colors)
+    {
+        if (pts.Length < 3) return;
+        idx.Clear();
+        for (int i = 1; i + 1 < pts.Length; i++) { idx.Add(0); idx.Add(i); idx.Add(i + 1); }
+        RenderingServer.CanvasItemAddTriangleArray(ci.GetCanvasItem(), idx.ToArray(), pts, colors, uvs);
+    }
+
     public static Vector2[] Circle(Vector2 c, float r, int n = 24)
     {
         var p = new Vector2[n];

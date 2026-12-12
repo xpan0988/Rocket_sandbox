@@ -40,7 +40,13 @@ public partial class Flight : Node
     bool keyLeft, keyRight, holdLeft, holdRight;
     public bool OrbitalSpeed;
     public bool Launched { get; private set; }
-    public double Weather;          // 0 clear .. 1 overcast (visual only)
+
+    // Visual environment (docs/visual.md): one state read by every layer and shader.
+    public readonly Env Env = new();
+    /// <summary>Light from lit engines falling on the pad and nearby ground (sum of plume lights).</summary>
+    public Color PadGlow;
+    public DirectionalLight2D SunLight = null!;
+    public WorldEnvironment Post = null!;
 
     // Prediction budget
     double predictTimer;
@@ -70,10 +76,15 @@ public partial class Flight : Node
         Curr = Prev = Sim.State;
         RenderTime = Curr.Time;
         Name = "Flight";
+        Env.W = Main.CurrentWeather;
     }
 
     public override void _Ready()
     {
+        Post = new WorldEnvironment { Environment = PostEnvironment(), Name = "Post" };
+        AddChild(Post);
+        SunLight = new DirectionalLight2D { Name = "Sun", Height = 0.25f, Energy = 1, BlendMode = Light2D.BlendModeEnum.Add };
+        AddChild(SunLight);
         World = new WorldLayer(this);
         Fx = new Fx(this);
         Crafts = new CraftLayer(this);
@@ -253,11 +264,12 @@ public partial class Flight : Node
         Cam.Update(this, delta);
         View = Cam.View(this);
         SchedulePredict(delta);
-        Weather = 0.5 + 0.35 * Math.Sin(RenderTime / 700.0 + Earth.Seed) + 0.15 * Math.Sin(RenderTime / 173.0);
+        Env.Update(this, delta);
+        UpdateLights();
 
         Fx.Step(SimDelta, delta);
         Sound.UpdateEngine(this, delta);
-        World.QueueRedraw(); World.Front.QueueRedraw();
+        World.Refresh();
         Crafts.QueueRedraw(); Crafts.Plumes.QueueRedraw(); Crafts.Glow.QueueRedraw();
         Map.QueueRedraw();
         Hud.Refresh(delta);
@@ -301,6 +313,43 @@ public partial class Flight : Node
         else if (e.IsActionPressed("debug")) Hud.ToggleDebug();
         else return;
         GetViewport().SetInputAsHandled();
+    }
+
+    // ---------------- presentation environment ----------------
+    /// <summary>2D HDR post: canvas background, bloom above 1.0 and AgX tonemapping (visual.md §2).
+    /// Canvas layers above 1 (HUD) are left untouched.</summary>
+    static Godot.Environment PostEnvironment()
+    {
+        var env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Canvas,
+            BackgroundCanvasMaxLayer = 1,
+            GlowEnabled = true,
+            GlowHdrThreshold = 1.0f,
+            GlowHdrScale = 2.0f,
+            GlowIntensity = 0.55f,
+            GlowStrength = 1.0f,
+            GlowBloom = 0.0f,
+            GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
+            TonemapMode = Godot.Environment.ToneMapper.Agx,
+            TonemapExposure = 1.0f,
+        };
+        for (int i = 0; i < 7; i++) env.SetGlowLevel(i, i is 1 or 3 or 5 ? 1 : 0);
+        return env;
+    }
+
+    void UpdateLights()
+    {
+        // The sun is a DirectionalLight2D whose direction is the shared sun direction on screen.
+        var sd = Env.SunScreen;
+        SunLight.Rotation = Mathf.Atan2(-sd.Y, -sd.X) + Mathf.Pi / 2;
+        var c = Env.SunColor;
+        float energy = Math.Max(c.R, Math.Max(c.G, c.B));
+        SunLight.Color = energy > 1e-4f ? new Color(c.R / energy, c.G / energy, c.B / energy) : Colors.Black;
+        SunLight.Energy = energy;
+        SunLight.Enabled = energy > 1e-3f;
+        PadGlow = Crafts.PadGlowAt(this);
+        Post.Environment.TonemapExposure = (float)Env.Exposure;
     }
 
     // ---------------- interpolation ----------------

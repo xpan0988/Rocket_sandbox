@@ -36,6 +36,9 @@ public partial class Main : Node
     }
 
     public Workshop Workshop => workshop!;
+
+    /// <summary>Weather for the next flight: a preset chosen on the pad or in the workshop (visual only).</summary>
+    public static Weather CurrentWeather = Weather.Default;
     public Flight? CurrentFlight => flight;
 
     public Flight Launch(Blueprint blueprint, string world, Initial? start = null)

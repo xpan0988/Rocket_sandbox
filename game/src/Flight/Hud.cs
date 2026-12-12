@@ -313,7 +313,7 @@ public partial class Hud : CanvasLayer
                          $"Advance {f.AdvanceMs:0.00} ms  Predict {f.PredictMs:0.0} ms (峰 {f.PredictMsMax:0.0}) ×{f.PredictCalls}  步数 {f.PredictLimit}\n" +
                          $"载具 {f.Curr.Vessels.Count}  零件 {f.Curr.Vessels.Sum(v => v.Parts.Count)}  粒子 {f.Fx.Live}\n" +
                          $"精度 {s.Precision}  缩放 {f.View.Scale:0.####} px/m  地图 {f.Cam.MapFactor:0.00}\n" +
-                         $"受热 {s.Heating:0.0e0}  天气 {f.Weather:0.00}";
+                         $"受热 {s.Heating:0.0e0}  天气 {f.Env.W.Name}  当地 {f.Env.LocalHour:0.0} 时  地球 {f.Env.Globe:0.00}";
     }
 }
 

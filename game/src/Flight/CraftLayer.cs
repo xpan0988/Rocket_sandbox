@@ -32,6 +32,26 @@ public partial class CraftLayer : Node2D
         }
     }
 
+    /// <summary>Plume light falling on the pad: the sum of lit engines, fading with their height above it.</summary>
+    public Color PadGlowAt(Flight f)
+    {
+        var glow = new Color(0, 0, 0);
+        foreach (var pose in f.Poses.Values)
+        {
+            double h = pose.S.Height;
+            if (h > 400) continue;
+            foreach (var e in pose.S.Engines)
+            {
+                if (e.Thrust <= 0 || !pose.ById.TryGetValue(e.Id, out var part)) continue;
+                double power = Math.Clamp(e.Thrust / Math.Max(1, Math.Max(part.Def.Sea, part.Def.Vacuum)), 0, 1.2);
+                bool solid = part.Def.Kind == PartKind.Solid;
+                float k = (float)(power * (solid ? 0.9 : 0.55) / (1 + h * h / 900));
+                glow += (solid ? new Color(1f, 0.8f, 0.55f) : new Color(1f, 0.55f, 0.28f)) * k;
+            }
+        }
+        return glow;
+    }
+
     bool OnScreen(View v, Vec pos, double length)
     {
         var c = v.ToScreen(pos);
@@ -54,7 +74,7 @@ public partial class CraftLayer : Node2D
     {
         var s = pose.S;
         double dens = f.Earth.Density > 0 ? s.Air.Density / f.Earth.Density : 0;
-        double a = (1 - Math.Abs(s.Mach - 1.0) / 0.13) * Gfx.Smooth(0.08, 0.5, dens) * (0.6 + 0.4 * f.Weather);
+        double a = (1 - Math.Abs(s.Mach - 1.0) / 0.13) * Gfx.Smooth(0.08, 0.5, dens) * (0.6 + 0.4 * f.Env.W.Cover);
         if (a <= 0) return;
         var air = pose.Vel - f.Earth.Surface(pose.Pos);
         if (air.Length < 1) return;
