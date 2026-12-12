@@ -81,12 +81,7 @@ public sealed partial class Simulation
         if (b.Id != Focus) hits = b.Parts.ToList();
         if (hits.Count > 0)
         {
-            foreach (var p in hits)
-            {
-                destroyed.Add(PartOf(b, p, false)); b.Parts.Remove(p);
-                Emit(EventKind.Destroyed, b, p.N.Id);
-            }
-            Rebuild(b, []);
+            Destroy(b,hits);
             return;
         }
         b.R -= b.R * (deepest / b.R.Length);

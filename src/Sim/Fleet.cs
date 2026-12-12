@@ -17,7 +17,7 @@ public sealed partial class Simulation
         {
             var n=shell.N with {Mount=new Mount(nextFragment--,d.Id),Part=half,
                 Position=shell.N.Position+normal*(side*d.Width/4)};
-            b.Parts.Add(new Piece(n){Half=side});
+            b.Parts.Add(new Piece(n){Half=side,Temperature=shell.Temperature});
         }
         foreach(var child in Rebuild(b,[]).Skip(1))
         {
@@ -97,11 +97,12 @@ public sealed partial class Simulation
                     (b.R, b.V) = orbit.Coast(b.R, b.V, dt);
                     b.A = Earth.Gravity(b.R);
                     b.Angle = Math.IEEERemainder(b.Angle + b.Spin * dt, Math.Tau);
-                    foreach (var p in b.Parts) p.Thrust = p.Gimbal = 0;
+                    foreach (var p in b.Parts) p.Heating=p.Thrust = p.Gimbal = 0;
                 }
                 else b.Integrate(Earth, Time - dt, dt, b.Id != Focus);
                 if (grounded && !b.Grounded) Emit(EventKind.Liftoff, b);
                 Observe(b);
+                if(Thermal(b,dt))continue;
                 if (!b.Grounded) Contact(b);
             }
         }

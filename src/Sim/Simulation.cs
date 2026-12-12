@@ -4,7 +4,7 @@ public readonly record struct Initial(Vec Position, Vec Velocity, double Angle =
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ActionKind>))]
 public enum ActionKind { Throttle, Pitch, Sas, Stage, Warp, Focus, Jettison }
 public readonly record struct Command(ActionKind Kind, double Value = 0);
-public enum EventKind { Ignition, Shutdown, FuelDepleted, MaxQ, Supersonic, Subsonic, EnterAir, ExitAir, Destroyed, Split, Landing, Liftoff, Stage, Focus, Rejected, FairingReleased }
+public enum EventKind { Ignition, Shutdown, FuelDepleted, MaxQ, Supersonic, Subsonic, EnterAir, ExitAir, Destroyed, Split, Landing, Liftoff, Stage, Focus, Rejected, Overheated, FairingReleased }
 public readonly record struct Signal(double Time, EventKind Kind, int CraftId, int PartId = 0, double Value = 0);
 
 public sealed partial class Simulation
