@@ -1,6 +1,6 @@
 # 架构
 
-本文档描述技术架构。已实现接口对应 0.2.0-alpha.1，文末列出尚未验收的目标。
+本文档描述技术架构。已实现接口对应 0.4.0-alpha.1，文末列出尚未验收的目标。
 
 ## 总体原则
 
@@ -110,11 +110,31 @@ foreach (var ev in frame.Events)
 ### 坐标和数据格式
 
 - 使用 SI 单位和 double。发射点在惯性系正 X 轴，正角从 X 指向 Y。载具局部 X 指向头部，Y 指向右侧，尺寸 Height 沿 X，Width 沿 Y。位置为地心坐标，角度为弧度。渲染前先减去相机的双精度位置。
-- data/parts/catalog.json 定义 Id、Kind、Dry、Width、Height、Cd、Area、Tolerance、Ports。端口 Point 相对零件中心，Angle 为外法线，Radial 区分径向和轴向。拼接时对齐端口位置并反向对齐法线。Capacity 为燃料质量，Sea 和 Vacuum 为海平面及真空推力，Flow 为满油门每秒耗量，Gimbal 为最大摆角，Wheel 为最大反作用轮力矩，Lift 为有效法向力面积，Impulse 为分离冲量。
+- 目录、端口与物理外形的约定见下文。
 - Blueprint.Add(type,parent,socket,plug) 返回稳定整数 ID。首个根节点不传 parent。Move(id,parent,socket,plug) 重挂整棵子树，Remove(id) 删除子树。Symmetry(parent,type,2 或 4) 使用左右端口或左右 A/B 两对端口，四重为平面内两组镜像。端口不存在、类型冲突、重复占用及环路会抛异常，编辑器可捕获后拒绝该次操作。Validate() 返回根节点、油路、重叠与分级错误。
-- Stages() 默认按分离器深度从外到内分组。可用 CustomStages 指定有序的 ID 数组列表，同组先分离再激活发动机。分离器隔断油路，连通油箱按存量比例供油。Stats(earth.SurfaceGravity) 返回湿质量、首级海平面推重比、局部重心、按阻力和升力面积估算的压心、分级理想海平面及真空 Δv。统计假设每组并联油路分别耗尽，未计转向、阻力和重力损失。
-- ToJson() 与 Blueprint.Parse(json,catalog) 使用 Version=1、Nodes、Stages。每个 Mount 包含 Id、Type、Parent、Socket、Plug，Parent=0 为根。无版本旧 Stack 可按内置名称映射迁移，旧自定义参数需要另行转成零件目录。未知版本拒绝读取。构造 Simulation 后蓝图修改不影响正在飞行的实例。
+- Stages() 按轴向分离深度排序。侧向分离器隔断液体供给，但不增加轴向深度。芯级和同层侧挂发动机一起激活，下一组抛侧挂，再进入下一轴向级。默认在动力级之后抛整流罩、开伞。可用 CustomStages 指定有序的 ID 数组列表，同组先分离、抛罩，再激活发动机和降落伞。分离器隔断油路，连通油箱按存量比例供油。Stats(earth.SurfaceGravity) 返回湿质量、首级海平面推重比、局部重心、按阻力和升力面积估算的压心、分级理想海平面及真空 Δv。统计假设每组并联油路分别耗尽，未计转向、阻力和重力损失。
+- ToJson() 与 Blueprint.Parse(json,catalog) 写出 Version=2、Nodes、Stages，读取版本 1 或 2。每个 Mount 包含 Id、Type、Parent、Socket、Plug，Parent=0 为根。无版本旧 Stack 可按内置名称映射迁移，旧自定义参数需要另行转成零件目录。未知版本拒绝读取。构造 Simulation 后蓝图修改不影响正在飞行的实例。
 - scaled.json 默认半径 500 km，real.json 对照半径 6371 km。两套预设都开启自转。Atmosphere(position,time) 返回密度、压力、恒温和零额外风速，Surface(position) 单独提供共转速度。TerrainHeight(longitude) 使用星球固连经度；Clearance(position,time) 自动扣除自转和地形。地形为种子控制的周期函数，发射场附近平坦。
+
+### 0.4 零件目录和构型迁移
+
+[目录](../data/parts/catalog.json) 顶层为 `{"Version":2,"Parts":[...]}`。通过 `Definition.Catalog(json)` 读取，不直接反序列化为数组。旧版裸数组目录会提示不兼容。目录与蓝图的版本独立，飞行脚本外层仍为 1。
+
+| 数据 | 约定 |
+|---|---|
+| Id、Kind、Dry、Width、Height | 稳定类型 ID、类别、干质量 kg、包围盒宽度与轴向长度 m。载人舱 pod 和探测器 probe 均可作根 |
+| Geometry | Shape 取 Cylinder、Cone、Dome、Nozzle、Truss。Top、Bottom 为两端直径，Length 为长度，Exit 为喷管出口直径，单位 m。轴向正端为顶部。外形渲染以这些字段为准，包围盒用于重叠与接触 |
+| Ports | 名称映射到 Point、Angle、Radial、Size。只有径向标记相同且标称尺寸相同才允许连接。预览吸附前调用 socket.Matches(plug)。轴向族为 1、2、4 m，标准侧挂口 0.5 m。neck-s 和 neck-l 连接相邻族。twin、cluster 底座使用 bayL 和 bayR 独立挂点 |
+| Resources | 由 Resource 键映射到初始量。Liquid 和 Solid 按 kg 计，Electricity 预留。Amount 返回本件推进剂量。未实现电力消耗。Rcs、Dock 和 Solar 仅预留枚举 |
+| Sea、Vacuum、Flow、Gimbal、Wheel、Impulse | 海平面和真空推力 N，额定消耗 kg/s，最大摆角 rad，轮力矩 N·m，分离冲量 N·s。液体发动机从本油路取用，Solid 自给，激活后持续燃烧至耗尽或被毁。底座不复制推力，每个发动机独立在安装位置施力 |
+| Cd、Area、Lift | 阻力系数、参考面积及尾翼有效升力面积。按来流法向投影的区间并集计算暴露份额，深度使用零件中心排序。属于二维遮挡近似，不解析流场 |
+| Tolerance、WaterTolerance、Stroke | 陆地、水面法向速度耐受值 m/s，着陆腿缓冲行程 m |
+| CanopyArea、OpenLimit、Inflation | 有效伞面积 m²、动压上限 Pa、半开到全开用时 s。半开使用四分之一有效面积，超限进入 Failed，伞包仍留在船上 |
+| MaxTemperature、HeatFactor | 温度上限 K 和受热倍率。由局部动压、相对空速与暴露度驱动，向 288 K 冷却，超温摧毁。隔热罩只保护其实际遮住的部分 |
+
+旧蓝图的同尺寸挂接和显式 Stages 保留，未指定 Stages 时使用新规则。无法匹配的旧端口由 Add 或 Parse 报出两端信息，需添加转接段或换成同尺寸零件。旧 Stack 的 fins 转成对称尾翼。整流罩为顶部末端件，当前不支持在罩内编辑独立载荷。分离时产生两个质量各半的新载具，使用负数零件 ID，不能用它们查原蓝图。
+
+**表现层迁移**。原函数签名保留。两个 [Obsolete] 属性为 `Definition.Capacity → Definition.Resources / Amount`、`PartState.Fuel → PartState.Resources / HasFuel`。旧属性仍提供推进剂量，不含电力。按资源类型汇总时区分固体与液体。根件筛选可读 IsRoot，动力件用 IsMotor，可参与分级的件用 Stageable。旧版只筛 Engine 和 Separator 的面板不会完整展示新动作。
 
 ### 命令、精度与快照
 
@@ -122,21 +142,39 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 
 | Kind | Value 与行为 |
 |---|---|
-| Throttle | 0 到 1，控制已激活发动机 |
+| Throttle | 0 到 1，控制已激活液体发动机，固体不受影响 |
 | Pitch | -1 到 1，控制轮力矩与发动机摆动，0 表示释放 |
 | Sas | 1 开、0 关，默认关。保持开启时或最后一次俯仰时的惯性角，受实际力矩限制 |
 | Stage | 触发下一组，首次点火也需激活分级 |
 | Warp | 整数 1 至 4 倍逐步推进。10 至 1000 倍需关机、无俯仰且整条椭圆轨道在大气和地形外，否则回到 1 倍并报告 Rejected |
-| Focus | 切换到指定载具 ID，旧前台关机，新前台恢复 1 倍 |
+| Focus | 切换到指定载具 ID，旧前台液体关机，已点燃的固体继续燃烧，新前台恢复 1 倍 |
+| Deploy | 指定降落伞零件 ID，0 表示当前载具所有伞。大气中进入半开，再全开，或超限失效 |
+| Jettison | 指定整流罩零件 ID，0 表示首个完整整流罩 |
 
 - WorldState 给出 Time、Warp、Focus、Sun、Earth、CanWarp、Vessels 和 Destroyed。Sun 是固定惯性方向。Focus 为 0 时可无载具。分离后用 ID 追踪，不能依赖列表下标。
 - VesselState 给出质心 Position、Velocity、Acceleration、Angle、AngularVelocity、Mass、局部 Center、Inertia、Landed、质心相对地形 Height、相对地表 Vertical 和 Horizontal、Air、DynamicPressure、Mach、Heating、Orbit、控制量与 NextStage。Heating 为动压乘相对空速，真空 Mach 记为 0。Engines 含 ID、油门、推力、点火、摆角，Parts 含 ID、类型、世界位置、角度、燃料和存在状态。已摧毁零件保留在全局 Destroyed。
-- Precision.Foreground 逐零件计算推力、跨音速阻力、法向力和力矩。四角接触按相对速度判断，低速按完全非弹性接地处理，可再起飞。超限零件移除，分开的子树继承各自质心速度。未模拟柔性关节、轮式滑行或载具间碰撞。
-- Precision.Ballistic 使用简化弹道与阻力，后台撞地移除。Precision.Rails 按开普勒椭圆推进。后台再入时恢复弹道计算，近径向退化轨道回退到数值推进。高速上轨时姿态按角速度自由演化。
+- Precision.Foreground 逐零件计算推力、跨音速阻力、法向力和力矩。用接触点的法向和摩擦冲量改变平移与旋转，着陆腿外侧足点有缓冲行程。支撑跨过重心投影且低速持续约四分之一秒后进入静止，可再起飞。超限零件移除，分开的子树继承各自质心速度。未模拟柔性关节、轮式滑行或载具间碰撞。
+- Precision.Ballistic 使用简化弹道与阻力，后台也按接触耐受判定，固体燃烧时保留施力和力矩。Precision.Rails 按开普勒椭圆推进。后台再入时恢复弹道计算，近径向退化轨道回退到数值推进。高速上轨时姿态按角速度自由演化。
 - Orbit 给出近远地点高度、位置、偏心率和周期，ToPeriapsis 与 ToApoapsis 表示到下一拱点的秒数。开放轨道无远地点或周期，已过近地点时无下一近地点。近圆轨道以当前方向为参考。
-- Predict(limit:6000,samples:256) 仅针对前台，按**立即关机**预测，不消耗真实燃料。大气外采样瞬时二体圆锥曲线，未将未来再入阻力计入真空弧段。大气内或径向退化时复制状态、按固定步数值积分到接触或预算上限。Points 为地心坐标，Impact 表示接触或真空曲线与参考球相交，Truncated 表示预算用尽。按需刷新，不在每帧快照中隐式预测。
+- Predict(limit:6000,samples:256) 返回前台预测 Points、Impact 和 Truncated。液体按立即关机处理，固体继续消耗。无固体燃烧时，大气外沿瞬时二体曲线采样，未拼接再入阻力。大气内将当前姿态、投影和伞状态合并为一个等效阻力面积，按 0.02 至 0.2 秒自适应步长积分，近地和高阻力时缩步。limit 仍以 0.02 秒为预算单位。不会预测翻滚、升力、未来开伞、结构损毁或后续分级。
 - Signal 带 Time、Kind、CraftId、PartId 和 Value。点火与关机按发动机发出。Split 的 Value 为新载具 ID。MaxQ 记录一次大气段内首次明显回落前的峰值，Value 单位 Pa，不能预知后续再点火的更大峰值。Rejected 表示无法执行的分级、切换或加速。
 - FlightScript 与 Demo 共用 data/flights 中的 JSON，详见 [试飞说明](trial.txt)。确定性回归在同一运行时比较事件和快照，跨 CPU 与系统的数学函数逐位一致性尚未验证。
+
+### 0.4 状态、事件和预测预算
+
+- PartState.Resources 为当前资源量，Temperature 为 K，Exposure 为 0 至 1，Heating 为经遮挡的局部受热指标，Compression 为腿压缩量 m，Canopy 为 Packed、Reefed、Open、Failed。FairingHalf 为 0、−1 或 +1，后两者使用原整流罩的左半或右半外形，位置已经是该半片中心。VesselState.Heating 仍是未遮挡的环境指标。
+- Simulation.SurfaceAt(星球固连经度) 与接触共用同一地形。TerrainHeight 返回有符号地形，SurfaceSample.Elevation 返回有效接触高度，Water 表示水域，Depth 为水深，Normal 在星球固连坐标系。海平面高度为 0。VesselState.Surface 在质心下方取样，Height 和 Clearance 均相对陆地或水面。低速溅落后随星球静止，Landed 与 Splashed 同时为真，状态显示优先检查 Splashed。没有波浪、浮力平衡或漂流。
+- 信号新增 Splashdown、Reefed、Opened、ChuteFailed（Value 为动压）、Overheated（Value 为温度，随后 Destroyed）、FairingReleased（PartId 为原罩 ID）。两个半罩分别有 Split 信号，Value 为新载具 ID。
+- 建议大气内先用 5 Hz、limit=1500，油门、伞、分离和焦点变化时立即刷新。高速或姿态变化快时按实测预算提高至 10 Hz。真空滑行 1 Hz 即可。以下为 Windows 本机 Release 无画面样本，未计图形绘制或跨线程调度。
+
+| 样本 | 0.3 基线 | 0.4 实测 |
+|---|---:|---:|
+| 10 件，30 秒预测 | 1.174 ms | 0.084 ms |
+| 100 件，30 秒预测 | 17.050 ms | 0.630 ms |
+| 100 件，完整物理步 | — | 0.0904 ms |
+| 100 件，编辑并重算统计 | — | 0.0361 ms |
+
+预测基准为 10 km 高度、1,500 步预算、预热后 12 次均值。独立无动力直线样本的 10 秒位置误差为 0.988 m，不代表任意构型的误差上界。物理和编辑测试各预热 200 次、测量 2,000 次。复现命令为 `dotnet test src/Sim.Tests -c Release --logger "console;verbosity=detailed"`。尚未在 macOS 实机和新版 Godot 运行场景复测。
 
 ## 模拟层 → 表现层目标接口（草案）
 
@@ -147,7 +185,7 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 | 点火、熄火、耗尽、起飞、着陆、分级、拆分、损毁 | 已实现，夹具松开合并至 Liftoff |
 | 最大动压、双向音速、出入大气 | 已实现，最大动压为在线检测 |
 | 位置和时间环境查询、六类玩家命令 | 已实现，额外风速保持为零 |
-| 真实热通量、跨音速区间起止、独立夹具事件 | 规划中，当前为受热指标、音速穿越和起飞事件 |
+| 真实热通量、跨音速区间起止、独立夹具事件 | 规划中，当前为逐件简化温度、音速穿越和起飞事件 |
 | 进入其他天体的引力影响球 | 规划中，V1 只有地球 |
 | Godot 联调、表现层手动飞行验收、macOS 实机测试 | 未验证 |
 
