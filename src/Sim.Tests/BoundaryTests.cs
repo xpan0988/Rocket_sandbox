@@ -19,7 +19,7 @@ public class BoundaryTests
         var sim = DynamicsTests.Launch(b);
         sim.Tick();
         var before = sim.State.Vessels.Single();
-        Assert.Equal(1498, before.Parts.Single(p => p.Id == 2).Fuel);
+        Assert.Equal(1498, before.Parts.Single(p => p.Id == 2).Resources[Resource.Liquid]);
         Assert.Equal(3, before.Engines.Count(e => e.Ignited));
         sim.Submit(new(ActionKind.Stage));
         var events = sim.Tick();
@@ -45,7 +45,7 @@ public class BoundaryTests
         Assert.Single(frame.Events, e => e.Kind == EventKind.FuelDepleted);
         Assert.Single(frame.Events, e => e.Kind == EventKind.Shutdown);
         Assert.False(frame.State.Vessels[0].Engines.Single().Ignited);
-        Assert.Equal(0, frame.State.Vessels[0].Parts[1].Fuel);
+        Assert.Equal(0, frame.State.Vessels[0].Parts[1].Resources[Resource.Liquid]);
     }
     [Fact]
     public void SubsonicAndCompleteDestruction()

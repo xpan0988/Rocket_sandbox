@@ -39,11 +39,14 @@ public sealed record Definition(string Id, PartKind Kind, double Dry, double Wid
     private sealed record FileData(int Version,Definition[] Parts);
     public static IReadOnlyDictionary<string, Definition> Catalog(string json)
     {
+        if(json.TrimStart().StartsWith("[",StringComparison.Ordinal))
+            throw new JsonException("旧版零件目录不兼容，请使用 Version 2 目录。旧蓝图可直接传给 Blueprint.Parse。");
         var file=JsonSerializer.Deserialize<FileData>(json);
         if(file?.Version!=2 || file.Parts is not {Length:>0})throw new JsonException("Expected parts catalog Version 2");
         var items=file.Parts;
         foreach (var p in items)
         {
+            if(p==null || p.Resources==null || string.IsNullOrWhiteSpace(p.Id))throw new JsonException("Missing part or resource data");
             double[] values = [p.Dry, p.Width, p.Height, p.Cd, p.Area, p.Tolerance, p.Amount, p.Sea, p.Vacuum, p.Flow, p.Gimbal, p.Wheel, p.Lift, p.Impulse];
             if (values.Any(v => v < 0 || !double.IsFinite(v)) || p.Dry * p.Width * p.Height <= 0 ||
                !Enum.IsDefined(p.Kind) || p.Ports is null || p.Ports.Count == 0 ||
@@ -52,7 +55,7 @@ public sealed record Definition(string Id, PartKind Kind, double Dry, double Wid
                p.Geometry is not {} geo || geo.Length!=p.Height || !Enum.IsDefined(geo.Shape) ||
                geo.Top<0 || geo.Bottom<0 || Math.Max(geo.Top,geo.Bottom)>p.Width ||
                (p.IsMotor && (geo.Exit<=0 || geo.Exit>p.Width)) ||
-               p.Ports.Values.Any(port=>port.Size<=0) || p.Resources.Any(r=>r.Value<0 || !Enum.IsDefined(r.Key)) ||
+               p.Ports.Values.Any(port=>port==null || port.Size<=0 || !double.IsFinite(port.Size)) || p.Resources.Any(r=>r.Value<0 || !Enum.IsDefined(r.Key) || (r.Key==Resource.Solid && p.Kind!=PartKind.Solid) || (r.Key==Resource.Liquid && p.Kind!=PartKind.Tank)) ||
                p.MaxTemperature<=0 || p.HeatFactor<0 || p.WaterTolerance<=0 ||
                (p.Kind==PartKind.Chute && (p.CanopyArea<=0 || p.OpenLimit<=0 || p.Inflation<=0)) ||
                (p.Kind==PartKind.Leg && p.Stroke<=0)) throw new JsonException(p.Id);
@@ -102,7 +105,7 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
             double angle = Math.IEEERemainder(p.Angle + a.Angle + Math.PI - b.Angle, Math.Tau);
             bool cut = part.Kind == PartKind.Separator;
             n = new(m, part, p.Position + a.Point.Rotate(p.Angle) - b.Point.Rotate(angle), angle,
-                cut || part.Kind==PartKind.Solid ? m.Id : p.Circuit, p.Depth + (cut && !b.Radial ? 1 : 0));
+                part.Kind==PartKind.Solid ? -m.Id : cut ? m.Id : p.Part.Kind==PartKind.Solid ? m.Id : p.Circuit, p.Depth + (cut && !b.Radial ? 1 : 0));
         }
         nodes.Add(m.Id, n);
         next = Math.Max(next, m.Id + 1);

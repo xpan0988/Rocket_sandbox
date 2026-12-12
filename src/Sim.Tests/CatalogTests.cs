@@ -26,6 +26,27 @@ public class CatalogTests
         s.Tick();
         Assert.Equal(2,s.State.Vessels.Single().Engines.Count(e=>e.Ignited));
     }
+    [Fact] public void EveryConnectionAndShapeIsUsable()
+    {
+        var catalog=Fixture.Catalog();
+        foreach(var p in catalog.Values)
+        {
+            Assert.Equal(p.Height,p.Geometry.Length);
+            Assert.All(p.Ports.Values,port=>Assert.True(port.Size>0));
+        }
+        Assert.Throws<JsonException>(()=>Definition.Catalog("[]"));
+        foreach(var suffix in new[]{"-s","","-l"})
+        {
+            var b=new Blueprint(catalog);
+            int root=b.Add(suffix=="-s"?"probe":"pod");
+            if(suffix=="-l")root=b.Add("neck-l",root,"bottom");
+            int tank=b.Add("tank"+suffix,root,"bottom");
+            int joint=b.Add("joint"+suffix,tank,"bottom");
+            int lower=b.Add("long"+suffix,joint,"bottom");
+            b.Add("nose"+suffix,lower,"bottom","bottom");
+            Assert.Empty(b.Validate());
+        }
+    }
     [Fact] public void LegacyAndUnknownVersions()
     {
         var json=Fixture.Simple().ToJson().Replace("\"Version\":2","\"Version\":1");

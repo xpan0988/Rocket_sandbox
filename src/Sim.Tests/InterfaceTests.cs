@@ -13,7 +13,7 @@ public class InterfaceTests
         Assert.Contains(frame.Events, e => e.Kind == EventKind.Ignition);
         var craft = frame.State.Vessels.Single();
         Assert.True(craft.Engines.Single().Ignited);
-        Assert.True(craft.Parts[1].Fuel < 1500);
+        Assert.True(craft.Parts[1].Resources[Resource.Liquid] < 1500);
         s.Submit(new(ActionKind.Warp, 4));
         s.Tick();
         Assert.Equal(.1, s.Time, 9);

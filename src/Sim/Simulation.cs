@@ -29,7 +29,7 @@ public sealed partial class Simulation
         stages = blueprint.Stages();
         Craft body = new(1, blueprint.Ordered().Select(n => new Piece(n with
         {
-            Part = n.Part with { Ports = new Dictionary<string, Port>(n.Part.Ports) }
+            Part = n.Part with { Ports = new Dictionary<string, Port>(n.Part.Ports), Resources=new Dictionary<Resource,double>(n.Part.Resources) }
         })).ToList());
         body.Measure();
         if (start is { } s)

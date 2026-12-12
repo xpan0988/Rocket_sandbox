@@ -52,6 +52,16 @@ public class RecoveryTests
         Assert.True(Math.Abs(sim.Motion!.Value.Angle)>.9);
         Assert.False(sim.State.Vessels[0].Landed);
     }
+    [Fact] public void SlidingMakesFrictionAndTorque()
+    {
+        var b=Fixture.Simple();
+        double height=5.51+b.Stats(10).Center.X;
+        var sim=new Simulation(World,b,new(new(World.Radius+height,0),new(-1,3)));
+        var v=sim.Advance(.02).State.Vessels.Single();
+        Assert.InRange(v.Horizontal,0,2.99);
+        Assert.True(Math.Abs(v.AngularVelocity)>.001);
+        Assert.False(v.Landed);
+    }
     [Fact] public void FeetBreak()
     {
         var sim=Drop(30);

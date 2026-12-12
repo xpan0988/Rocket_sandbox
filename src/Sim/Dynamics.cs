@@ -89,6 +89,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             double error = Math.IEEERemainder(Hold - Angle, Math.Tau);
             input = Math.Clamp(Inertia * (9 * error - 6 * Spin) / (authority + wheel), -1, 1);
         }
+        bool ballistic=background && !Powered;
         double torque = input * wheel;
         if(air.Density>0)Expose(V-earth.Surface(R)-air.Wind);
         Vec force = default;
@@ -102,13 +103,13 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             if (air.Density > 0)
             {
                 Vec velocity = V - earth.Surface(R) - air.Wind;
-                if (!background) velocity += arm.Tangent * (Spin - earth.Rotation);
+                if (!ballistic) velocity += arm.Tangent * (Spin - earth.Rotation);
                 double speed = velocity.Length;
                 double mach = speed / earth.Sound;
                 p.Heating=.5*air.Density*speed*speed*speed*p.Exposure;
                 double drag = p.Exposure * p.D.Area * p.D.Cd * (1 + .65 * Math.Exp(-32 * (mach - 1.05) * (mach - 1.05)));
                 f -= velocity * (.5 * air.Density * speed * (drag+p.ChuteArea));
-                if (!background && p.D.Lift > 0)
+                if (!ballistic && p.D.Lift > 0)
                     f -= axis.Tangent * (.5 * air.Density * speed * p.D.Lift * velocity.Dot(axis.Tangent));
             }
             force += f;
@@ -128,7 +129,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
         // Kick-drift-kick for gravity. Evaluate nonconservative loads once per tick.
         R += V * dt + A * (.5 * dt * dt);
         V += (A + (earth.Gravity(R) - gravity) * .5) * dt;
-        double delta = background ? 0 : torque / Inertia * dt;
+        double delta = ballistic ? 0 : torque / Inertia * dt;
         Angle = Math.IEEERemainder(Angle + (Spin + .5 * delta) * dt, Math.Tau);
         Spin += delta;
         if (Pitch != 0) Hold = Angle;

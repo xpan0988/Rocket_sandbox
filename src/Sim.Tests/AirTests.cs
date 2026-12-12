@@ -24,6 +24,15 @@ public class AirTests
         Assert.Equal(0,p.Exposure,9);
         Assert.Equal(0,p.Heating,8);
     }
+    [Fact] public void PartialShadow()
+    {
+        var b=Pod();
+        b.Add("neck-l",1,"bottom");
+        var sim=new Simulation(DynamicsTests.World with {Rotation=0},b,new(new(501000,0),new(300,0)));
+        var parts=sim.Advance(.02).State.Vessels.Single().Parts;
+        Assert.Equal(.5,parts[1].Exposure,8);
+        Assert.Equal(parts[0].Heating/2,parts[1].Heating,6);
+    }
     [Fact] public void Reentry()
     {
         var world=DynamicsTests.World with {Rotation=0};

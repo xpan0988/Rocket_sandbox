@@ -38,8 +38,9 @@ public sealed partial class Simulation
             var upper = groups.Single(g => g.Parts.Any(p => p.N.Id == joint.N.Parent));
             var plug = joint.D.Ports[joint.N.Mount.Plug];
             var kick = new Vec(-joint.D.Impulse, 0).Rotate(b.Angle + joint.N.Angle + plug.Angle);
-            lower.V += kick / lower.Mass;
-            upper.V -= kick / upper.Mass;
+            Vec interfacePoint=lower.R+lower.Arm(joint)+plug.Point.Rotate(lower.Angle+joint.N.Angle);
+            Impulse(lower,interfacePoint-lower.R,kick);
+            Impulse(upper,interfacePoint-upper.R,kick*(-1));
             foreach (var p in lower.Parts) p.Thrust = p.Gimbal = 0;
         }
     }
