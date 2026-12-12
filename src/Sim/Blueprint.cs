@@ -23,7 +23,7 @@ public sealed class Blueprint
     public static Blueprint Parse(string json)
     {
         var data = JsonSerializer.Deserialize<FileData>(json,
-            new JsonSerializerOptions { RespectRequiredConstructorParameters = true,
+            new JsonSerializerOptions {
                 UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow });
         if (data?.Parts == null || data.Stack == null) throw new JsonException("Missing parts or stack");
         return new(data.Stack.Select(id => id != null && data.Parts.TryGetValue(id, out var p)

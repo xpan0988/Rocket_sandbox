@@ -36,7 +36,7 @@ public sealed record Scenario(Planet Earth, Vehicle Vehicle, double MaxStep)
     public static Scenario Parse(string json)
     {
         var scenario = JsonSerializer.Deserialize<Scenario>(json,
-            new JsonSerializerOptions { RespectRequiredConstructorParameters = true })
+            new JsonSerializerOptions {  })
             ?? throw new JsonException("Missing scenario");
         scenario.Validate();
         return scenario;
