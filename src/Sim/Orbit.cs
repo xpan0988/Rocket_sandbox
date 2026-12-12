@@ -1,0 +1,48 @@
+namespace Sim;
+
+// Osculating two-body orbit. Apsides are heights above the surface.
+public sealed record Orbit(double Periapsis, double? Apoapsis, double Eccentricity,
+    double? Period, Vec PeriapsisPosition, Vec? ApoapsisPosition)
+{
+    public static Orbit Measure(Planet body, Vec r, Vec v)
+    {
+        double radius = r.Length;
+        double h = r.Tangent.Dot(v);
+        Vec eccentric = v.Tangent * (-h / body.Mu) - r / radius;
+        double e = eccentric.Length;
+        Vec axis = e < 1e-12 ? r / radius : eccentric / e;
+        double near = h * h / body.Mu / (1 + e);
+        double inverseA = 2 / radius - v.Dot(v) / body.Mu;
+        if (inverseA <= 0)
+            return new(near - body.Radius, null, e, null, axis * near, null);
+
+        double a = 1 / inverseA;
+        double far = 2 * a - near;
+        return new(near - body.Radius, far - body.Radius, e,
+            Math.Tau * Math.Sqrt(a * a * a / body.Mu), axis * near, axis * -far);
+    }
+
+    // Solve Kepler's equation on a bounded interval, including retrograde orbits.
+    internal (Vec Position, Vec Velocity) Coast(Vec r, Vec v, double seconds)
+    {
+        double period = Period!.Value;
+        double n = Math.Tau / period;
+        double a = (PeriapsisPosition.Length + ApoapsisPosition!.Value.Length) / 2;
+        Vec x = PeriapsisPosition / PeriapsisPosition.Length;
+        Vec y = x.Tangent * Math.Sign(r.Tangent.Dot(v));
+        double e = Eccentricity;
+        double b = a * Math.Sqrt(1 - e * e);
+        double start = Math.Atan2(r.Dot(y) / b, r.Dot(x) / a + e);
+        double mean = Math.IEEERemainder(start - e * Math.Sin(start) + n * (seconds % period), Math.Tau);
+        double lo = -Math.PI, hi = Math.PI;
+        for (int i = 0; i < 55; i++)
+        {
+            double mid = (lo + hi) / 2;
+            if (mid - e * Math.Sin(mid) < mean) lo = mid;
+            else hi = mid;
+        }
+        var (sin, cos) = Math.SinCos((lo + hi) / 2);
+        return (x * (a * (cos - e)) + y * (b * sin),
+            (y * (b * cos) - x * (a * sin)) * (n / (1 - e * cos)));
+    }
+}

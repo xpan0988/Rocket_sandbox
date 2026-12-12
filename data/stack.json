@@ -1,0 +1,11 @@
+{
+  "Parts": {
+    "pod":     { "Kind": "Pod",       "Mass": 200, "Length": 1.5, "Drag": 0.15, "Torque": 18000 },
+    "tank":    { "Kind": "Tank",      "Mass": 80,  "Length": 2,   "Drag": 0.03, "Fuel": 400 },
+    "upper":   { "Kind": "Engine",    "Mass": 120, "Length": 1,   "Drag": 0.04, "Thrust": 48000, "Flow": 16 },
+    "coupler": { "Kind": "Separator", "Mass": 40,  "Length": 0.3, "Drag": 0.02 },
+    "fins":    { "Kind": "Fins",      "Mass": 40,  "Length": 0.5, "Drag": 0.10, "Damping": 0.25 },
+    "booster": { "Kind": "Engine",    "Mass": 200, "Length": 1.5, "Drag": 0.04, "Thrust": 60000, "Flow": 20 }
+  },
+  "Stack": ["pod", "tank", "tank", "tank", "upper", "coupler", "tank", "tank", "fins", "booster"]
+}
