@@ -43,7 +43,7 @@ public partial class CraftLayer : Node2D
     {
         double c = Math.Cos(p.Angle), s = Math.Sin(p.Angle);
         var d = p.Def;
-        double fuel = d.Capacity > 0 ? p.Part.Fuel / d.Capacity : -1;
+        double fuel = GameData.FuelFraction(d, p.Part);
         // Camera-relative in double, then to float.
         double ox = p.Pos.X - v.Camera.X, oy = p.Pos.Y - v.Camera.Y;
         PartArt.Draw(this, d, (x, y) => v.Offset(ox + x * c - y * s, oy + x * s + y * c), v.Scale, fuel, Colors.White);

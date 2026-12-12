@@ -15,6 +15,8 @@ public static class Controls
         ("throttle_cut", "关闭发动机", new[] { Key.X }),
         ("stage", "分级 / 点火", new[] { Key.Space }),
         ("sas", "SAS 开关", new[] { Key.T }),
+        ("deploy", "展开降落伞", new[] { Key.P }),
+        ("jettison", "抛整流罩", new[] { Key.J }),
         ("warp_up", "时间加速 +", new[] { Key.Period }),
         ("warp_down", "时间加速 −", new[] { Key.Comma }),
         ("map", "地图视图（连续缩放）", new[] { Key.M }),

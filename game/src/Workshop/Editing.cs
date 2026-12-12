@@ -70,13 +70,25 @@ public sealed class Editing
     public bool Occupied(SimNode n, string socket) =>
         Bp.Nodes.Any(c => c.Parent == n.Id && c.Mount.Socket == socket) || (n.Parent != 0 && n.Mount.Plug == socket);
 
+    /// <summary>The part's port that plugs into <paramref name="socket"/>, or null if none matches its family (Port.Matches).</summary>
     public static string? PlugFor(Definition part, Port socket, string socketName)
     {
         string? preferred = socket.Radial
             ? (socketName.StartsWith("left", StringComparison.Ordinal) ? "right" : socketName.StartsWith("right", StringComparison.Ordinal) ? "left" : null)
-            : socketName switch { "bottom" => "top", "top" => "bottom", _ => null };
-        if (preferred != null && part.Ports.TryGetValue(preferred, out var p) && p.Radial == socket.Radial) return preferred;
-        return part.Ports.Where(kv => kv.Value.Radial == socket.Radial).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
+            : socketName == "top" ? "bottom" : "top"; // bottom, bayL and bayR all take the part's top
+        if (preferred != null && part.Ports.TryGetValue(preferred, out var p) && socket.Matches(p)) return preferred;
+        return part.Ports.Where(kv => socket.Matches(kv.Value)).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    /// <summary>Free sockets of the right kind (axial/radial) whose size family differs from every port of the part.</summary>
+    public int SizeMismatches(string type)
+    {
+        var part = Catalog[type];
+        int n = 0;
+        foreach (var node in Bp.Nodes)
+            foreach (var (socket, port) in node.Part.Ports)
+                if (!Occupied(node, socket) && part.Ports.Values.Any(q => q.Radial == port.Radial) && PlugFor(part, port, socket) == null) n++;
+        return n;
     }
 
     public static (Vec Position, double Angle) Pose(SimNode parent, string socket, Definition part, string plug)
@@ -114,7 +126,8 @@ public sealed class Editing
             {
                 string[] sockets = symmetry == 2 ? new[] { "left", "right" } : new[] { "leftA", "rightA", "leftB", "rightB" };
                 if (!sockets.All(s => n.Part.Ports.TryGetValue(s, out var port) && port.Radial && !Occupied(n, s))) continue;
-                if (!part.Ports.TryGetValue("left", out var pl) || !pl.Radial || !part.Ports.TryGetValue("right", out var pr) || !pr.Radial) continue;
+                if (!part.Ports.TryGetValue("left", out var pl) || !part.Ports.TryGetValue("right", out var pr)) continue;
+                if (!sockets.All(s => n.Part.Ports[s].Matches(s.StartsWith("left", StringComparison.Ordinal) ? pr : pl))) continue;
                 var mounts = sockets.Select(s =>
                 {
                     string plug = s.StartsWith("left", StringComparison.Ordinal) ? "right" : "left";
@@ -141,7 +154,7 @@ public sealed class Editing
                         if (other == n.Id || !Bp.Nodes.Any(x => x.Id == other)) continue;
                         var on = Bp[other];
                         string s2 = otherSide == side ? socket : Swap(socket), p2 = otherSide == side ? plug : Swap(plug);
-                        if (!on.Part.Ports.ContainsKey(s2) || !part.Ports.ContainsKey(p2) || Occupied(on, s2)) { extra = null!; break; }
+                        if (!on.Part.Ports.TryGetValue(s2, out var sp) || !part.Ports.TryGetValue(p2, out var pp2) || !sp.Matches(pp2) || Occupied(on, s2)) { extra = null!; break; }
                         var (pp, aa) = Pose(on, s2, part, p2);
                         extra.Add(new Placement(other, s2, p2, pp, aa));
                     }
@@ -191,6 +204,7 @@ public sealed class Editing
 
     public string PlaceRoot(string type)
     {
+        if (!Catalog[type].IsRoot) return "第一个零件必须是指令舱或探测器核心";
         Checkpoint();
         try { Bp.Add(type); return ""; }
         catch (Exception e) { Undo(); redo.Clear(); return Reason(e); }
@@ -253,7 +267,7 @@ public sealed class Editing
     public List<int> Unstaged()
     {
         var staged = Bp.Stages().SelectMany(s => s).ToHashSet();
-        return Bp.Nodes.Where(n => n.Part.Kind is PartKind.Engine or PartKind.Separator && !staged.Contains(n.Id)).Select(n => n.Id).OrderBy(i => i).ToList();
+        return Bp.Nodes.Where(n => n.Part.Stageable && !staged.Contains(n.Id)).Select(n => n.Id).OrderBy(i => i).ToList();
     }
 
     public void SetStages(List<List<int>> stages)

@@ -74,7 +74,7 @@ public partial class Workshop : Control
         left.AddChild(Wrap(UiKit.Label("按住拖到火箭上，靠近绿色连接点会自动吸附。把零件拖回这里即删除。", 13, UiKit.Dim), 240));
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         paletteBox = new VBoxContainer();
-        foreach (var d in GameData.Catalog.Values) paletteBox.AddChild(new PartTile(this, d));
+        BuildPalette();
         scroll.AddChild(paletteBox);
         left.AddChild(scroll);
         palettePanel = UiKit.PanelBox(left);
@@ -368,11 +368,47 @@ public partial class Workshop : Control
                     else if (s.Mounts.Count > 1) Toast($"已对称放置 {s.Mounts.Count} 个", UiKit.Good);
                 }
             }
-            else error = Options.Count == 0 ? $"{GameData.PartName(DragType)} 在当前构型上没有可用的连接点" + (symmetry > 1 ? $"（{symmetry} 重对称需要父零件两侧空闲的径向连接点）" : "") : "靠近绿色连接点再松开";
+            else error = Options.Count == 0 ? NoSnapReason() : "靠近绿色连接点再松开";
         }
         if (error != "") Toast("无法放置：" + error, UiKit.Bad);
         MovingBranch = null; Snapped = null; Options = new(); moveId = 0;
         canvas.QueueRedraw();
+    }
+
+    /// <summary>Palette grouped by category; each header folds its group.</summary>
+    void BuildPalette()
+    {
+        foreach (var cat in GameData.Categories)
+        {
+            var parts = GameData.Catalog.Values.Where(d => GameData.Category(d) == cat)
+                .OrderBy(d => d.Width).ThenBy(d => d.Height).ToList();
+            if (parts.Count == 0) continue;
+            var group = new VBoxContainer();
+            group.AddThemeConstantOverride("separation", 4);
+            foreach (var d in parts) group.AddChild(new PartTile(this, d));
+            Button head = null!;
+            head = UiKit.Button($"▾ {cat}  ({parts.Count})", () =>
+            {
+                group.Visible = !group.Visible;
+                head.Text = $"{(group.Visible ? "▾" : "▸")} {cat}  ({parts.Count})";
+            }, 0, 15);
+            head.Alignment = HorizontalAlignment.Left;
+            head.CustomMinimumSize = new Vector2(0, 34);
+            paletteBox.AddChild(head);
+            paletteBox.AddChild(group);
+        }
+    }
+
+    string NoSnapReason()
+    {
+        string name = GameData.PartName(DragType);
+        if (symmetry > 1) return $"{name} 在当前构型上没有可用的连接点（{symmetry} 重对称需要父零件两侧空闲、尺寸相同的径向连接点）";
+        if (Ed.SizeMismatches(DragType) > 0)
+        {
+            var sizes = string.Join(" / ", GameData.Catalog[DragType].Ports.Values.Where(p => !p.Radial).Select(p => $"{p.Size:0.#} m").Distinct());
+            return $"{name}（{sizes}）与空闲连接点尺寸不匹配，需要先装转接段（1–2 m / 2–4 m 转接段）";
+        }
+        return $"{name} 在当前构型上没有可用的连接点";
     }
 
     void RemovePart(int id)

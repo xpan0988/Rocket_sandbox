@@ -14,7 +14,8 @@ public partial class Hud : CanvasLayer
     readonly Dictionary<string, Label> values = new();
     VBoxContainer toasts = null!;
     VSlider throttle = null!;
-    Label throttleLabel = null!, twrLabel = null!, debug = null!, hint = null!;
+    Label throttleLabel = null!, twrLabel = null!, debug = null!, hint = null!, solidLabel = null!;
+    Button deployBtn = null!, jettisonBtn = null!;
     FuelBars fuel = null!;
     Button sasBtn = null!, warpLabel = null!, mapBtn = null!, speedBtn = null!, stageBtn = null!;
     PanelContainer help = null!, outcome = null!;
@@ -32,7 +33,7 @@ public partial class Hud : CanvasLayer
         AddChild(root);
 
         // Flight data (top-left)
-        var data = Grid(new[] { ("alt", "高度（离地）"), ("speed", "速度"), ("vert", "垂直速度"), ("horiz", "水平速度"), ("mach", "马赫数"), ("q", "动压") });
+        var data = Grid(new[] { ("alt", "高度（离地）"), ("speed", "速度"), ("vert", "垂直速度"), ("horiz", "水平速度"), ("mach", "马赫数"), ("q", "动压"), ("state", "状态") });
         speedBtn = UiKit.Button("地面速度", () => f.OrbitalSpeed = !f.OrbitalSpeed, 0, 14);
         speedBtn.CustomMinimumSize = new Vector2(0, 40);
         speedBtn.TooltipText = "切换地面 / 轨道速度（G）";
@@ -69,6 +70,9 @@ public partial class Hud : CanvasLayer
         tcol.AddChild(UiKit.Button("满", () => f.SetThrottle(1), 64, 18));
         tcol.AddChild(UiKit.Button("关", () => f.SetThrottle(0), 64, 18));
         row.AddChild(tcol);
+        solidLabel = UiKit.Label("", 15, UiKit.Warn);
+        solidLabel.Visible = false;
+        left.AddChild(solidLabel);
         fuel = new FuelBars(f) { CustomMinimumSize = new Vector2(150, 210) };
         row.AddChild(fuel);
         left.AddChild(row);
@@ -86,6 +90,12 @@ public partial class Hud : CanvasLayer
         ctl.AddChild(stageBtn);
         ctl.AddChild(UiKit.Button("加速 −", () => f.ChangeWarp(-1), 96, 16));
         ctl.AddChild(UiKit.Button("加速 +", () => f.ChangeWarp(1), 96, 16));
+        deployBtn = UiKit.Button("开伞", f.Deploy, 76, 16);
+        deployBtn.TooltipText = $"展开全部降落伞（{Controls.Keys("deploy")}）";
+        ctl.AddChild(deployBtn);
+        jettisonBtn = UiKit.Button("抛罩", f.Jettison, 76, 16);
+        jettisonBtn.TooltipText = $"抛整流罩（{Controls.Keys("jettison")}）";
+        ctl.AddChild(jettisonBtn);
         mapBtn = UiKit.Button("地图", () => f.Cam.ToggleMap(f), 84, 18);
         ctl.AddChild(mapBtn);
         ctl.AddChild(UiKit.Button("切换载具", f.FocusNext, 110, 16));
@@ -259,6 +269,9 @@ public partial class Hud : CanvasLayer
         values["horiz"].Text = Fmt.Speed(s.Horizontal);
         values["mach"].Text = s.Air.Density > 0 ? $"{s.Mach:0.00}" : "真空";
         values["q"].Text = Fmt.Pressure(s.DynamicPressure);
+        // Splashed wins over Landed (kernel 0.4).
+        values["state"].Text = s.Splashed ? "溅落（水面）" : s.Landed ? "着陆" : s.Air.Density > 0 ? "大气飞行" : "真空飞行";
+        values["state"].AddThemeColorOverride("font_color", s.Splashed ? UiKit.Info : s.Landed ? UiKit.Good : UiKit.Text);
         values["ap"].Text = s.Orbit.Apoapsis is { } ap ? Fmt.Dist(ap) : "逃逸";
         values["tap"].Text = Fmt.Time(s.Orbit.ToApoapsis);
         values["pe"].Text = Fmt.Dist(s.Orbit.Periapsis);
@@ -269,6 +282,19 @@ public partial class Hud : CanvasLayer
         values["sas"].AddThemeColorOverride("font_color", s.Sas ? UiKit.Good : UiKit.Dim);
         sasBtn.SetPressedNoSignal(s.Sas);
 
+        int solids = s.Engines.Count(e => e.Thrust > 0 && GameData.Catalog[f.TypeOf(e.Id)].Kind == PartKind.Solid);
+        solidLabel.Visible = solids > 0;
+        solidLabel.Text = $"固体助推器燃烧中 ×{solids} · 无法关机";
+        bool chutes = false, fairings = false;
+        foreach (var p in s.Parts)
+        {
+            if (!p.Exists) continue;
+            var k = GameData.Catalog[p.Type].Kind;
+            chutes |= k == PartKind.Chute && p.Canopy == Canopy.Packed;
+            fairings |= k == PartKind.Fairing && p.FairingHalf == 0;
+        }
+        deployBtn.Disabled = !chutes;
+        jettisonBtn.Disabled = !fairings;
         double thrust = s.Engines.Sum(e => e.Thrust);
         double twr = thrust / (s.Mass * f.Gravity(s.Position));
         twrLabel.Text = $"推重比 {twr:0.00}";

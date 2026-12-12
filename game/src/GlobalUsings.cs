@@ -2,3 +2,4 @@
 global using Node = Godot.Node;
 global using Signal = Sim.Signal;
 global using SimNode = Sim.Node;
+global using Resource = Sim.Resource;

@@ -92,7 +92,6 @@ public partial class Flight : Node
         AddChild(Sound);
 
         Submit(new Command(ActionKind.Throttle, Throttle));
-        PredictLimit = (int)Math.Clamp(PredictBudgetMs * 1000 / (0.5 * Math.Max(1, Design.Nodes.Count)), 150, 3000);
         BuildPoses(0);
         Screen = GetViewport().GetVisibleRect().Size;
         Cam.Reset(this);
@@ -104,7 +103,7 @@ public partial class Flight : Node
     {
         try { Sim.Submit(c); }
         catch (ArgumentOutOfRangeException) { GD.PushWarning($"command out of range: {c}"); }
-        if (c.Kind is ActionKind.Throttle or ActionKind.Stage or ActionKind.Pitch or ActionKind.Sas or ActionKind.Focus) predictDirty = true;
+        if (c.Kind is ActionKind.Throttle or ActionKind.Stage or ActionKind.Focus or ActionKind.Deploy or ActionKind.Jettison) predictDirty = true;
     }
 
     public void SetThrottle(double t)
@@ -121,6 +120,30 @@ public partial class Flight : Node
         Submit(new Command(ActionKind.Stage));
     }
     double lastStageRequest = -1;
+
+    /// <summary>Deploy every packed parachute on the focused vessel (kernel: part 0 = all chutes).</summary>
+    public void Deploy()
+    {
+        var s = FocusState;
+        if (s == null) return;
+        if (!s.Parts.Any(p => p.Exists && GameData.Catalog[p.Type].Kind == PartKind.Chute && p.Canopy == Canopy.Packed))
+        { Hud.Toast("没有可展开的降落伞", UiKit.Dim); return; }
+        lastDeployRequest = Curr.Time;
+        Submit(new Command(ActionKind.Deploy, 0));
+    }
+    double lastDeployRequest = -1;
+
+    /// <summary>Jettison the first complete fairing (kernel: part 0).</summary>
+    public void Jettison()
+    {
+        var s = FocusState;
+        if (s == null) return;
+        if (!s.Parts.Any(p => p.Exists && GameData.Catalog[p.Type].Kind == PartKind.Fairing && p.FairingHalf == 0))
+        { Hud.Toast("没有可抛的整流罩", UiKit.Dim); return; }
+        lastJettisonRequest = Curr.Time;
+        Submit(new Command(ActionKind.Jettison, 0));
+    }
+    double lastJettisonRequest = -1;
 
     public void ToggleSas()
     {
@@ -263,6 +286,8 @@ public partial class Flight : Node
         else if (e.IsActionPressed("throttle_cut")) SetThrottle(0);
         else if (e.IsActionPressed("stage")) Stage();
         else if (e.IsActionPressed("sas")) ToggleSas();
+        else if (e.IsActionPressed("deploy")) Deploy();
+        else if (e.IsActionPressed("jettison")) Jettison();
         else if (e.IsActionPressed("warp_up")) ChangeWarp(1);
         else if (e.IsActionPressed("warp_down")) ChangeWarp(-1);
         else if (e.IsActionPressed("map")) Cam.ToggleMap(this);
@@ -320,6 +345,9 @@ public partial class Flight : Node
 
     public double Gravity(Vec r) => Earth.Mu / r.Dot(r);
 
+    /// <summary>Catalog id of a part, including parts that have since been lost.</summary>
+    public string TypeOf(int partId) => partId > 0 && Design.Nodes.Any(n => n.Id == partId) ? Design[partId].Part.Id : "";
+
     /// <summary>Fuel fraction available to each stage's engines, from part fuel and blueprint circuits.</summary>
     public List<(int Stage, double Fraction, bool Engines)> StageFuel()
     {
@@ -331,16 +359,16 @@ public partial class Flight : Node
         int from = Math.Max(0, s.NextStage - 1);
         for (int i = from; i < Stages.Length; i++)
         {
-            var engines = Stages[i].Where(id => ids.Contains(id) && GameData.Catalog[Design[id].Part.Id].Kind == PartKind.Engine).ToList();
+            var engines = Stages[i].Where(id => ids.Contains(id) && Design[id].Part.IsMotor).ToList();
             if (engines.Count == 0) { if (Stages[i].Any(ids.Contains)) result.Add((i, -1, false)); continue; }
             var circuits = engines.Select(id => circuitOf[id]).ToHashSet();
             double fuel = 0, cap = 0;
             foreach (var p in present)
                 if (circuitOf.TryGetValue(p.Id, out int c) && circuits.Contains(c))
                 {
-                    double capacity = GameData.Catalog[p.Type].Capacity;
-                    if (capacity <= 0) continue;
-                    fuel += p.Fuel; cap += capacity;
+                    var def = GameData.Catalog[p.Type];
+                    if (def.Amount <= 0) continue;
+                    fuel += p.Resources.GetValueOrDefault(def.Propellant); cap += def.Amount;
                 }
             result.Add((i, cap > 0 ? fuel / cap : 0, true));
         }
@@ -356,31 +384,26 @@ public partial class Flight : Node
         if (Cam.MapFactor < 0.02 && !ForcePredict) return;
         bool inAir = s.Air.Density > 0;
         bool powered = s.Engines.Any(e => e.Thrust > 0);
-        // Atmosphere: 5 Hz (expensive numeric cutoff path). Vacuum burn: 10 Hz. Coasting in vacuum: 1 Hz.
-        double interval = inAir ? 0.2 : powered ? 0.1 : 1.0;
-        if (predictDirty && predictTimer < interval - 0.1) predictTimer = Math.Min(predictTimer, 0);
+        // Kernel 0.4 guidance: 5 Hz with limit 1500 in the atmosphere; 1 Hz while coasting in vacuum.
+        // A powered vacuum arc changes every frame, so it keeps 5 Hz as well.
+        double interval = inAir || powered ? 0.2 : 1.0;
+        PredictLimit = inAir ? AtmosphereLimit : VacuumLimit;
+        // Throttle, chute, separation or focus changes refresh at once (Submit and HandleSignal set the flag).
+        if (predictDirty && interval - predictTimer >= 0.1) predictTimer = 0;
         if (predictTimer > 0) return;
         predictTimer = interval;
         predictDirty = false;
         watch.Restart();
         Path = Sim.Predict(PredictLimit);
         PredictMs = watch.Elapsed.TotalMilliseconds;
-        // Keep each call within a frame budget: the numeric (in-atmosphere) path costs per step and per part.
-        // Analytic vacuum conics are nearly free and leave the budget alone.
-        bool numeric = Path.Truncated || (Path.Impact && s.Air.Density > 0);
-        if (numeric && PredictMs > 0.05)
-        {
-            double scale = PredictMs > PredictBudgetMs || Path.Truncated ? PredictBudgetMs / PredictMs : 1;
-            PredictLimit = (int)Math.Clamp(PredictLimit * Math.Clamp(scale, 0.25, 1.5), 150, 6000);
-        }
         PredictMsMax = Math.Max(PredictMsMax * 0.995, PredictMs);
         PathTime = Curr.Time;
         PredictCalls++;
     }
     public bool ForcePredict;
-    /// <summary>Step budget passed to Predict; adapted so one call stays near PredictBudgetMs.</summary>
-    public int PredictLimit = 1500;
-    public const double PredictBudgetMs = 6;
+    /// <summary>Step budget passed to Predict.</summary>
+    public int PredictLimit = AtmosphereLimit;
+    public const int AtmosphereLimit = 1500, VacuumLimit = 6000;
 
     // ---------------- events ----------------
     void HandleSignal(Signal e)
@@ -411,8 +434,36 @@ public partial class Flight : Node
                 }
                 break;
             case EventKind.Split:
+                predictDirty = true;
+                if (e.PartId < 0) break; // fairing halves report negative ids; FairingReleased already announced them
                 Hud.Toast($"分离：新载具 #{(int)e.Value}", UiKit.Info);
                 Sound.Play(SoundBank.Kind.Stage, 0.6);
+                break;
+            case EventKind.FairingReleased:
+                predictDirty = true;
+                if (focus || pose != null) { Hud.Toast("整流罩分离", UiKit.Info); Sound.Play(SoundBank.Kind.Stage, 0.5); }
+                break;
+            case EventKind.Reefed:
+                predictDirty = true;
+                if (focus) Hud.Toast("降落伞收口展开", UiKit.Info);
+                break;
+            case EventKind.Opened:
+                predictDirty = true;
+                if (focus) { Hud.Toast("降落伞全开", UiKit.Good); Cam.Kick(0.3); }
+                break;
+            case EventKind.ChuteFailed:
+                predictDirty = true;
+                if (focus) Hud.Toast($"降落伞撕裂（动压 {Fmt.Pressure(e.Value)}）", UiKit.Bad, 3.5);
+                break;
+            case EventKind.Overheated:
+                if (focus || pose != null)
+                {
+                    string name = pose != null && pose.ById.TryGetValue(e.PartId, out var hot) ? GameData.PartName(hot.Part.Type) : "零件";
+                    Hud.Toast($"{name} 过热（{e.Value:0} K）", UiKit.Bad);
+                }
+                break;
+            case EventKind.Splashdown:
+                if (focus && Launched) { Hud.Toast("溅落", UiKit.Good, 3); Hud.ShowOutcome("已溅落", "载具落在水面上。"); }
                 break;
             case EventKind.MaxQ:
                 if (focus) Hud.Toast($"最大动压 {Fmt.Pressure(e.Value)}", UiKit.Warn, 3);
@@ -449,7 +500,7 @@ public partial class Flight : Node
                 break;
             }
             case EventKind.Landing:
-                if (focus && Launched) { Hud.Toast("着陆", UiKit.Good, 3); Hud.ShowOutcome("已着陆", "载具着陆后保持当前姿态（模拟内核已知行为）。"); }
+                if (focus && Launched && FocusState is not { Splashed: true }) { Hud.Toast("着陆", UiKit.Good, 3); Hud.ShowOutcome("已着陆", "载具着陆后保持当前姿态（模拟内核已知行为）。"); }
                 break;
             case EventKind.Focus:
                 Hud.Toast($"焦点：载具 #{e.CraftId}", UiKit.Info);

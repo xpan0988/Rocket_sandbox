@@ -142,7 +142,7 @@ public partial class BuildCanvas : Control
             var tint = Colors.White;
             if (moving != null && moving.Contains(n.Id)) tint = new Color(1, 1, 1, 0.25f);
             else if (bad.Contains(n.Id)) tint = new Color(1, 0.55f, 0.5f);
-            DrawPart(v, n.Part, n.Position, n.Angle, tint, n.Part.Capacity > 0 ? 1 : -1);
+            DrawPart(v, n.Part, n.Position, n.Angle, tint, n.Part.Amount > 0 ? 1 : -1);
         }
         // Selection and stage highlight outlines.
         foreach (var n in bp.Nodes)
@@ -154,11 +154,11 @@ public partial class BuildCanvas : Control
         // Stage badges on engines and separators.
         foreach (var n in bp.Nodes)
         {
-            if (n.Part.Kind is not (PartKind.Engine or PartKind.Separator)) continue;
+            if (!n.Part.Stageable) continue;
             var c = v.ToScreen(n.Position);
             bool staged = stageOf.TryGetValue(n.Id, out int s);
             float r = 11;
-            DrawCircle(c, r, staged ? (n.Part.Kind == PartKind.Engine ? new Color(0.85f, 0.42f, 0.12f) : new Color(0.55f, 0.48f, 0.1f)) : UiKit.Bad);
+            DrawCircle(c, r, staged ? StageBadge(n.Part) : UiKit.Bad);
             Gfx.Text(this, c + new Vector2(-r, 6), staged ? s.ToString() : "!", 15, Colors.White, HorizontalAlignment.Center, 2 * r);
         }
 
@@ -223,4 +223,13 @@ public partial class BuildCanvas : Control
         double c = Math.Cos(angle), s = Math.Sin(angle);
         PartArt.Draw(this, d, (x, y) => v.ToScreen(new Vec(pos.X + x * c - y * s, pos.Y + x * s + y * c)), v.Scale, fuel, tint);
     }
+
+    public static Color StageBadge(Definition d) => d.Kind switch
+    {
+        PartKind.Engine => new Color(0.85f, 0.42f, 0.12f),
+        PartKind.Solid => new Color(0.8f, 0.22f, 0.12f),
+        PartKind.Chute => new Color(0.2f, 0.55f, 0.85f),
+        PartKind.Fairing => new Color(0.45f, 0.5f, 0.6f),
+        _ => new Color(0.55f, 0.48f, 0.1f)
+    };
 }

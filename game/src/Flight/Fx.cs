@@ -295,7 +295,7 @@ public sealed partial class Fx
     {
         var def = GameData.Catalog[part.Type];
         double size = Math.Max(def.Width, def.Height);
-        bool fuel = part.Fuel > 0;
+        bool fuel = part.HasFuel;
         double scale = size * (fuel ? 1.8 : 1);
         Flash = Math.Max(Flash, 0.6);
         var air = f.Earth.Surface(part.Position);
