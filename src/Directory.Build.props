@@ -1,0 +1,6 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <Version>0.4.0-alpha.1</Version>
+  </PropertyGroup>
+</Project>

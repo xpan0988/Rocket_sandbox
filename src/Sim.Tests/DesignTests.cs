@@ -60,7 +60,7 @@ public class DesignTests
         var b = Fixture.Simple(); b.CustomStages = [[3]];
         string json = b.ToJson();
         Assert.Equal(json, Blueprint.Parse(json, Fixture.Catalog()).ToJson());
-        Assert.Throws<JsonException>(() => Blueprint.Parse(json.Replace("Version\":1", "Version\":9"), Fixture.Catalog()));
+        Assert.Throws<JsonException>(() => Blueprint.Parse(json.Replace("Version\":2", "Version\":9"), Fixture.Catalog()));
         Assert.Equal(2, Blueprint.Parse(Fixture.Read("stack.json"), Fixture.Catalog()).Stages().Length);
     }
 }

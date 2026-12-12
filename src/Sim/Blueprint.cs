@@ -3,25 +3,63 @@ using System.Text.Json.Serialization;
 
 namespace Sim;
 
-public sealed record Port(Vec Point, double Angle, bool Radial);
+public sealed record Port(Vec Point, double Angle, bool Radial)
+{
+    public double Size { get; init; } = 2;
+    public bool Matches(Port other) => Radial == other.Radial && Size == other.Size;
+}
+[JsonConverter(typeof(JsonStringEnumConverter<Shape>))]
+public enum Shape { Cylinder, Cone, Dome, Nozzle, Truss }
+public sealed record Geometry(Shape Shape, double Top, double Bottom, double Length, double Exit = 0);
+public enum Resource { Liquid, Solid, Electricity }
+
 public sealed record Definition(string Id, PartKind Kind, double Dry, double Width, double Height,
     double Cd, double Area, double Tolerance, IReadOnlyDictionary<string, Port> Ports,
     double Capacity = 0, double Sea = 0, double Vacuum = 0, double Flow = 0, double Gimbal = 0,
     double Wheel = 0, double Lift = 0, double Impulse = 0)
 {
+    public Geometry Geometry { get; init; } = new(Shape.Cylinder,Width,Width,Height);
+    public double WaterTolerance {get;init;}=9;
+    public double Stroke {get;init;}
+    public double HeatFactor {get;init;}=1;
+    public double MaxTemperature {get;init;}=880;
+    public double CanopyArea {get;init;}
+    public double OpenLimit {get;init;}
+    public double Inflation {get;init;}
+    public IReadOnlyDictionary<Resource,double> Resources {get;init;} =
+        new Dictionary<Resource,double>();
+    public bool IsMotor => Kind is PartKind.Engine or PartKind.Solid;
+    public bool IsRoot => Kind is PartKind.Pod or PartKind.Probe;
+    public bool Stageable => IsMotor || Kind is PartKind.Separator or PartKind.Chute or PartKind.Fairing;
+    public Resource Propellant => Kind==PartKind.Solid ? Resource.Solid : Resource.Liquid;
+    private double legacyCapacity=Capacity;
+    public double Amount => Resources.GetValueOrDefault(Propellant,legacyCapacity);
+    [Obsolete("Use Resources or Amount")]
+    public double Capacity {get=>Amount;init=>legacyCapacity=value;}
+    private sealed record FileData(int Version,Definition[] Parts);
     public static IReadOnlyDictionary<string, Definition> Catalog(string json)
     {
-        var items = JsonSerializer.Deserialize<Definition[]>(json) ?? throw new JsonException();
+        var file=JsonSerializer.Deserialize<FileData>(json);
+        if(file?.Version!=2 || file.Parts is not {Length:>0})throw new JsonException("Expected parts catalog Version 2");
+        var items=file.Parts;
         foreach (var p in items)
         {
-            double[] values = [p.Dry, p.Width, p.Height, p.Cd, p.Area, p.Tolerance, p.Capacity, p.Sea, p.Vacuum, p.Flow, p.Gimbal, p.Wheel, p.Lift, p.Impulse];
+            double[] values = [p.Dry, p.Width, p.Height, p.Cd, p.Area, p.Tolerance, p.Amount, p.Sea, p.Vacuum, p.Flow, p.Gimbal, p.Wheel, p.Lift, p.Impulse];
             if (values.Any(v => v < 0 || !double.IsFinite(v)) || p.Dry * p.Width * p.Height <= 0 ||
                !Enum.IsDefined(p.Kind) || p.Ports is null || p.Ports.Count == 0 ||
-               (p.Kind == PartKind.Engine && (p.Flow <= 0 || p.Vacuum <= 0)) ||
-               (p.Kind == PartKind.Tank && p.Capacity <= 0)) throw new JsonException(p.Id);
+               (p.IsMotor && (p.Flow <= 0 || p.Vacuum <= 0)) ||
+               (p.Kind is PartKind.Tank or PartKind.Solid && p.Amount <= 0) ||
+               p.Geometry is not {} geo || geo.Length!=p.Height || !Enum.IsDefined(geo.Shape) ||
+               geo.Top<0 || geo.Bottom<0 || Math.Max(geo.Top,geo.Bottom)>p.Width ||
+               (p.IsMotor && (geo.Exit<=0 || geo.Exit>p.Width)) ||
+               p.Ports.Values.Any(port=>port.Size<=0) || p.Resources.Any(r=>r.Value<0 || !Enum.IsDefined(r.Key)) ||
+               p.MaxTemperature<=0 || p.HeatFactor<0 || p.WaterTolerance<=0 ||
+               (p.Kind==PartKind.Chute && (p.CanopyArea<=0 || p.OpenLimit<=0 || p.Inflation<=0)) ||
+               (p.Kind==PartKind.Leg && p.Stroke<=0)) throw new JsonException(p.Id);
         }
         return items.ToDictionary(p => p.Id, p => p with
         {
+            Resources=new System.Collections.ObjectModel.ReadOnlyDictionary<Resource,double>(new Dictionary<Resource,double>(p.Resources)),
             Ports = new System.Collections.ObjectModel.ReadOnlyDictionary<string, Port>(new Dictionary<string, Port>(p.Ports))
         });
     }
@@ -58,13 +96,13 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
             var p = nodes[m.Parent];
             var a = p.Part.Ports[m.Socket];
             var b = part.Ports[m.Plug];
-            if (a.Radial != b.Radial) throw new ArgumentException("连接类型不匹配");
+            if (!a.Matches(b)) throw new ArgumentException($"连接类型或尺寸不匹配 {m.Parent}.{m.Socket} ({a.Size}) / {m.Type}.{m.Plug} ({b.Size})");
             if (nodes.Values.Any(v => v.Parent == p.Id && v.Mount.Socket == m.Socket) ||
                (p.Parent != 0 && p.Mount.Plug == m.Socket)) throw new ArgumentException("连接点已占用");
             double angle = Math.IEEERemainder(p.Angle + a.Angle + Math.PI - b.Angle, Math.Tau);
             bool cut = part.Kind == PartKind.Separator;
             n = new(m, part, p.Position + a.Point.Rotate(p.Angle) - b.Point.Rotate(angle), angle,
-                cut ? m.Id : p.Circuit, p.Depth + (cut ? 1 : 0));
+                cut || part.Kind==PartKind.Solid ? m.Id : p.Circuit, p.Depth + (cut && !b.Radial ? 1 : 0));
         }
         nodes.Add(m.Id, n);
         next = Math.Max(next, m.Id + 1);
@@ -112,9 +150,13 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
             }) == 0) throw new JsonException("Missing parent or cycle");
     }
     public int[][] Stages() => CustomStages?.Select(s => s.ToArray()).ToArray() ??
-        Ordered().Where(n => n.Part.Kind is PartKind.Engine or PartKind.Separator)
-        .GroupBy(n => n.Depth - (n.Part.Kind == PartKind.Separator ? 1 : 0))
-        .OrderByDescending(g => g.Key).Select(g => g.Select(n => n.Id).ToArray()).ToArray();
+        Ordered().Where(n => n.Part.Stageable)
+        .GroupBy(n=>n.Part.Kind switch {
+            PartKind.Separator when n.Parent!=0 && n.Part.Ports[n.Mount.Plug].Radial => 4*n.Depth+2,
+            PartKind.Separator => 4*(n.Depth-1)+3,
+            PartKind.Fairing => 1, PartKind.Chute => 0, _ => 4*n.Depth+3
+        })
+        .OrderByDescending(g=>g.Key).Select(g=>g.Select(n=>n.Id).ToArray()).ToArray();
 
     static bool Overlap(Node a, Node b)
     {
@@ -130,9 +172,9 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
     {
         List<string> errors = [];
         var all = Ordered().ToArray();
-        if (all.Count(n => n.Parent == 0) != 1 || all.Count(n => n.Part.Kind == PartKind.Pod) != 1 ||
-            !all.Any(n => n.Parent == 0 && n.Part.Kind == PartKind.Pod)) errors.Add("必须有且只有一个根指令舱");
-        var fuel = all.Where(n => n.Part.Capacity > 0).Select(n => n.Circuit).ToHashSet();
+        if (all.Count(n => n.Parent == 0) != 1 || all.Count(n => n.Part.IsRoot) != 1 ||
+            !all.Any(n => n.Parent == 0 && n.Part.IsRoot)) errors.Add("必须有且只有一个根指令舱或探测器");
+        var fuel = all.Where(n => n.Part.Kind==PartKind.Tank && n.Part.Amount > 0).Select(n => n.Circuit).ToHashSet();
         for (int i = 0; i < all.Length; i++)
         {
             var n = all[i];
@@ -145,8 +187,8 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
             foreach (int id in stage)
                 if (nodes.TryGetValue(id, out var n) && n.Part.Kind == PartKind.Separator) removed.UnionWith(Branch(id));
             foreach (int id in stage)
-                if (!seen.Add(id) || !nodes.TryGetValue(id, out var n) || n.Part.Kind is not (PartKind.Separator or PartKind.Engine) ||
-                  (n.Part.Kind == PartKind.Engine && removed.Contains(id))) errors.Add($"无效分级 {id}");
+                if (!seen.Add(id) || !nodes.TryGetValue(id, out var n) || !n.Part.Stageable ||
+                  (n.Part.Kind != PartKind.Separator && removed.Contains(id))) errors.Add($"无效分级 {id}");
         }
         return errors;
     }
@@ -158,12 +200,12 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
         var all = Ordered().ToArray();
         foreach (var n in all)
         {
-            double m = n.Part.Dry + n.Part.Capacity, a = n.Part.Cd * n.Part.Area + n.Part.Lift;
+            double m = n.Part.Dry + n.Part.Amount, a = n.Part.Cd * n.Part.Area + n.Part.Lift;
             mass += m; center += n.Position * m; area += a; pressure += n.Position * a;
         }
         if (!double.IsFinite(gravity) || gravity <= 0) throw new ArgumentOutOfRangeException(nameof(gravity));
         var live = all.ToList();
-        var fuel = all.GroupBy(n => n.Circuit).ToDictionary(g => g.Key, g => g.Sum(n => n.Part.Capacity));
+        var fuel = all.GroupBy(n => n.Circuit).ToDictionary(g => g.Key, g => g.Sum(n => n.Part.Amount));
         List<DeltaV> dv = [];
         foreach (var group in Stages())
         {
@@ -173,7 +215,7 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
                 live.RemoveAll(n => cut.Contains(n.Id));
             }
             double initial = live.Sum(n => n.Part.Dry) + live.Select(n => n.Circuit).Distinct().Sum(c => fuel[c]);
-            var engines = live.Where(n => n.Part.Kind == PartKind.Engine && group.Contains(n.Id) && fuel[n.Circuit] > 0).ToArray();
+            var engines = live.Where(n => n.Part.IsMotor && group.Contains(n.Id) && fuel[n.Circuit] > 0).ToArray();
             if (dv.Count == 0 && initial > 0) twr = engines.Sum(n => n.Part.Sea * Math.Cos(n.Angle)) / (initial * gravity);
             // Integrate ideal delta-v piecewise as parallel circuits run dry at different times.
             var ends = engines.GroupBy(n => n.Circuit).Select(g => new
@@ -200,7 +242,7 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
         return new(mass, twr, mass > 0 ? center / mass : default, area > 0 ? pressure / area : default, dv);
     }
     record FileData(int Version, Mount[] Nodes, List<int[]>? Stages);
-    public string ToJson() => JsonSerializer.Serialize(new FileData(1, Ordered().Select(n => n.Mount).ToArray(), CustomStages));
+    public string ToJson() => JsonSerializer.Serialize(new FileData(2, Ordered().Select(n => n.Mount).ToArray(), CustomStages));
     public static Blueprint Parse(string json, IReadOnlyDictionary<string, Definition> catalog)
     {
         var b = new Blueprint(catalog);
@@ -209,11 +251,14 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
         {
             int parent = 0;
             foreach (var item in stack.EnumerateArray())
+            {
+                if(item.GetString()=="fins"){b.Symmetry(parent,"fin",2);continue;}
                 parent = b.Add(item.GetString() switch { "upper" => "vac", "booster" => "sea", "coupler" => "joint", "fins" => "fin", var k => k! }, parent, "bottom");
+            }
             return b;
         }
         var file = JsonSerializer.Deserialize<FileData>(json);
-        if (file?.Version != 1 || file.Nodes == null) throw new JsonException("Unsupported blueprint version");
+        if (file?.Version is not (1 or 2) || file.Nodes == null) throw new JsonException("Unsupported blueprint version");
         b.Load(file.Nodes); b.CustomStages = file.Stages;
         return b;
     }

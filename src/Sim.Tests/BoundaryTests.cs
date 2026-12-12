@@ -15,12 +15,12 @@ public class BoundaryTests
             engines.Add(b.Add("sea", tank, "bottom"));
         }
         Assert.Empty(b.Validate());
-        Assert.Equal(engines, b.Stages()[0]);
+        Assert.Equal(engines.Prepend(3), b.Stages()[0]);
         var sim = DynamicsTests.Launch(b);
         sim.Tick();
         var before = sim.State.Vessels.Single();
-        Assert.Equal(1500, before.Parts.Single(p => p.Id == 2).Fuel);
-        Assert.Equal(2, before.Engines.Count(e => e.Ignited));
+        Assert.Equal(1498, before.Parts.Single(p => p.Id == 2).Fuel);
+        Assert.Equal(3, before.Engines.Count(e => e.Ignited));
         sim.Submit(new(ActionKind.Stage));
         var events = sim.Tick();
         Assert.Equal(2, events.Count(e => e.Kind == EventKind.Split));

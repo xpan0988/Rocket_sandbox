@@ -30,7 +30,7 @@ public sealed partial class Simulation
             while (!cuts.Contains(p.N.Id) && byId.TryGetValue(p.N.Parent, out var parent)) p = parent;
             return p.N.Id;
         }
-        var groups = b.Parts.GroupBy(Root).OrderByDescending(g => g.Any(p => p.D.Kind == PartKind.Pod)).ToArray();
+        var groups = b.Parts.GroupBy(Root).OrderByDescending(g => g.Any(p => p.D.IsRoot)).ToArray();
         var center = b.Center; var r = b.R; var v = b.V;
         List<Craft> result = [];
         foreach (var group in groups)

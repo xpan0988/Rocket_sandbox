@@ -4,7 +4,7 @@ internal sealed class Piece(Node n)
 {
     internal readonly Node N = n;
     internal Definition D => N.Part;
-    internal double Fuel = n.Part.Capacity, Thrust, Gimbal;
+    internal double Fuel = n.Part.Amount, Thrust, Gimbal;
     internal bool Enabled, Lit;
     internal double Mass => D.Dry + Fuel;
     internal Piece Copy() => (Piece)MemberwiseClone();
@@ -54,7 +54,7 @@ internal sealed class Craft(int id, List<Piece> parts)
             if (p.Fuel > 0)
             {
                 p.Fuel *= Math.Max(0, 1 - wanted / available);
-                if (p.Fuel <= p.D.Capacity * 1e-12) p.Fuel = 0;
+                if (p.Fuel <= p.D.Amount * 1e-12) p.Fuel = 0;
             }
             double fraction = p.Enabled && wanted > 0 ? Throttle * Math.Min(1, available / wanted) : 0;
             p.Thrust = fraction * (p.D.Vacuum + (p.D.Sea - p.D.Vacuum) * pressure);

@@ -1,334 +1,616 @@
-[
-  {
-    "Id": "pod",
-    "Kind": "Pod",
-    "Dry": 180,
-    "Width": 2,
-    "Height": 2,
-    "Cd": 0.6,
-    "Area": 1,
-    "Tolerance": 6,
-    "Wheel": 40000,
-    "Ports": {
-      "top": {
-        "Point": { "X": 1, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -1, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
+{
+  "Version": 2,
+  "Parts": [
+    {
+      "Id": "pod",
+      "Kind": "Pod",
+      "Dry": 180,
+      "Width": 2,
+      "Height": 2,
+      "Cd": 0.6,
+      "Area": 1,
+      "Tolerance": 6,
+      "Wheel": 40000,
+      "Geometry": {"Shape":"Dome","Top":2,"Bottom":2,"Length":2,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":1,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-1,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "tank",
+      "Kind": "Tank",
+      "Dry": 80,
+      "Width": 2,
+      "Height": 3,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cylinder","Top":2,"Bottom":2,"Length":3,"Exit":0},
+      "Resources": {"Liquid":1500},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":1.5,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-1.5,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "leftB": {"Point":{"X":-0.75,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "leftA": {"Point":{"X":0.75,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5},
+        "rightB": {"Point":{"X":-0.75,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5},
+        "rightA": {"Point":{"X":0.75,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "long",
+      "Kind": "Tank",
+      "Dry": 200,
+      "Width": 2,
+      "Height": 7,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cylinder","Top":2,"Bottom":2,"Length":7,"Exit":0},
+      "Resources": {"Liquid":5000},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":3.5,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-3.5,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "leftB": {"Point":{"X":-1.75,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "leftA": {"Point":{"X":1.75,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5},
+        "rightB": {"Point":{"X":-1.75,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5},
+        "rightA": {"Point":{"X":1.75,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "sea",
+      "Kind": "Engine",
+      "Dry": 160,
+      "Width": 2,
+      "Height": 1.5,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Sea": 350000,
+      "Vacuum": 390000,
+      "Flow": 100,
+      "Gimbal": 0.09,
+      "Geometry": {"Shape":"Nozzle","Top":2,"Bottom":2,"Length":1.5,"Exit":0.76},
+      "MaxTemperature": 1450,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.75,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.75,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "vac",
+      "Kind": "Engine",
+      "Dry": 110,
+      "Width": 2,
+      "Height": 1.5,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Sea": 125000,
+      "Vacuum": 180000,
+      "Flow": 40,
+      "Gimbal": 0.12,
+      "Geometry": {"Shape":"Nozzle","Top":2,"Bottom":2,"Length":1.5,"Exit":1.78},
+      "MaxTemperature": 1450,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.75,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.75,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "joint",
+      "Kind": "Separator",
+      "Dry": 30,
+      "Width": 2,
+      "Height": 0.35,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Impulse": 30,
+      "Geometry": {"Shape":"Cylinder","Top":2,"Bottom":2,"Length":0.35,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.175,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.175,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "side",
+      "Kind": "Separator",
+      "Dry": 20,
+      "Width": 0.4,
+      "Height": 0.6,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Impulse": 10,
+      "Geometry": {"Shape":"Cylinder","Top":0.4,"Bottom":0.4,"Length":0.6,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "left": {"Point":{"X":0,"Y":-0.2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "fin",
+      "Kind": "Fins",
+      "Dry": 12,
+      "Width": 0.5,
+      "Height": 1,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Lift": 4,
+      "Geometry": {"Shape":"Cylinder","Top":0.5,"Bottom":0.5,"Length":1,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.5,"Y":0},"Angle":0,"Radial":false,"Size":0.5},
+        "bottom": {"Point":{"X":-0.5,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":0.5},
+        "left": {"Point":{"X":0,"Y":-0.25},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.25},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "nose",
+      "Kind": "Nose",
+      "Dry": 30,
+      "Width": 2,
+      "Height": 1,
+      "Cd": 0.05,
+      "Area": 0.4,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cone","Top":0,"Bottom":2,"Length":1,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.5,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.5,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "tank-s",
+      "Kind": "Tank",
+      "Dry": 35,
+      "Width": 1,
+      "Height": 2,
+      "Cd": 0.32,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cylinder","Top":1,"Bottom":1,"Length":2,"Exit":0},
+      "Resources": {"Liquid":300},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":1,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-1,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "long-s",
+      "Kind": "Tank",
+      "Dry": 70,
+      "Width": 1,
+      "Height": 3.5,
+      "Cd": 0.32,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cylinder","Top":1,"Bottom":1,"Length":3.5,"Exit":0},
+      "Resources": {"Liquid":600},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":1.75,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-1.75,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "joint-s",
+      "Kind": "Separator",
+      "Dry": 15,
+      "Width": 1,
+      "Height": 0.25,
+      "Cd": 0.32,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Impulse": 12,
+      "Geometry": {"Shape":"Cylinder","Top":1,"Bottom":1,"Length":0.25,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.125,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-0.125,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "nose-s",
+      "Kind": "Nose",
+      "Dry": 10,
+      "Width": 1,
+      "Height": 0.68,
+      "Cd": 0.09,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cone","Top":0,"Bottom":1,"Length":0.68,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.34,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-0.34,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "tank-l",
+      "Kind": "Tank",
+      "Dry": 560,
+      "Width": 4,
+      "Height": 8,
+      "Cd": 0.32,
+      "Area": 2,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cylinder","Top":4,"Bottom":4,"Length":8,"Exit":0},
+      "Resources": {"Liquid":19200},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":4,"Y":0},"Angle":0,"Radial":false,"Size":4},
+        "bottom": {"Point":{"X":-4,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":4},
+        "left": {"Point":{"X":0,"Y":-2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "long-l",
+      "Kind": "Tank",
+      "Dry": 1120,
+      "Width": 4,
+      "Height": 14,
+      "Cd": 0.32,
+      "Area": 2,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cylinder","Top":4,"Bottom":4,"Length":14,"Exit":0},
+      "Resources": {"Liquid":38400},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":7,"Y":0},"Angle":0,"Radial":false,"Size":4},
+        "bottom": {"Point":{"X":-7,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":4},
+        "left": {"Point":{"X":0,"Y":-2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "joint-l",
+      "Kind": "Separator",
+      "Dry": 60,
+      "Width": 4,
+      "Height": 0.25,
+      "Cd": 0.32,
+      "Area": 2,
+      "Tolerance": 6,
+      "Impulse": 48,
+      "Geometry": {"Shape":"Cylinder","Top":4,"Bottom":4,"Length":0.25,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.125,"Y":0},"Angle":0,"Radial":false,"Size":4},
+        "bottom": {"Point":{"X":-0.125,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":4},
+        "left": {"Point":{"X":0,"Y":-2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "nose-l",
+      "Kind": "Nose",
+      "Dry": 40,
+      "Width": 4,
+      "Height": 2.72,
+      "Cd": 0.09,
+      "Area": 2,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cone","Top":0,"Bottom":4,"Length":2.72,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":1.36,"Y":0},"Angle":0,"Radial":false,"Size":4},
+        "bottom": {"Point":{"X":-1.36,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":4},
+        "left": {"Point":{"X":0,"Y":-2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "probe",
+      "Kind": "Probe",
+      "Dry": 65,
+      "Width": 1,
+      "Height": 0.8,
+      "Cd": 0.32,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Wheel": 450,
+      "Geometry": {"Shape":"Cylinder","Top":1,"Bottom":1,"Length":0.8,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.4,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-0.4,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "vernier",
+      "Kind": "Engine",
+      "Dry": 22,
+      "Width": 1,
+      "Height": 0.8,
+      "Cd": 0.32,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Sea": 16000,
+      "Vacuum": 18500,
+      "Flow": 6,
+      "Gimbal": 0.21,
+      "Geometry": {"Shape":"Nozzle","Top":1,"Bottom":1,"Length":0.8,"Exit":0.37},
+      "MaxTemperature": 1450,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.4,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-0.4,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "cluster",
+      "Kind": "Mount",
+      "Dry": 90,
+      "Width": 4,
+      "Height": 0.65,
+      "Cd": 0.32,
+      "Area": 2,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Truss","Top":4,"Bottom":4,"Length":0.65,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.325,"Y":0},"Angle":0,"Radial":false,"Size":4},
+        "bayL": {"Point":{"X":-0.325,"Y":-1},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "bayR": {"Point":{"X":-0.325,"Y":1},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "twin",
+      "Kind": "Mount",
+      "Dry": 45,
+      "Width": 2,
+      "Height": 0.55,
+      "Cd": 0.32,
+      "Area": 1,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Truss","Top":2,"Bottom":2,"Length":0.55,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.275,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bayL": {"Point":{"X":-0.275,"Y":-0.5},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "bayR": {"Point":{"X":-0.275,"Y":0.5},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "ember",
+      "Kind": "Solid",
+      "Dry": 160,
+      "Width": 1,
+      "Height": 4,
+      "Cd": 0.32,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Flow": 32,
+      "Sea": 79000,
+      "Vacuum": 87000,
+      "Geometry": {"Shape":"Cylinder","Top":1,"Bottom":1,"Length":4,"Exit":0.55},
+      "Resources": {"Solid":800},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":2,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-2,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "neck-s",
+      "Kind": "Adapter",
+      "Dry": 28,
+      "Width": 2,
+      "Height": 0.85,
+      "Cd": 0.32,
+      "Area": 1,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cone","Top":1,"Bottom":2,"Length":0.85,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.425,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-0.425,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "neck-l",
+      "Kind": "Adapter",
+      "Dry": 65,
+      "Width": 4,
+      "Height": 1.65,
+      "Cd": 0.32,
+      "Area": 2,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cone","Top":2,"Bottom":4,"Length":1.65,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.825,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.825,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":4},
+        "left": {"Point":{"X":0,"Y":-2},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":2},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "skirt",
+      "Kind": "Interstage",
+      "Dry": 36,
+      "Width": 2,
+      "Height": 1.65,
+      "Cd": 0.32,
+      "Area": 1,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Truss","Top":2,"Bottom":2,"Length":1.65,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.825,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.825,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "cap",
+      "Kind": "SideNose",
+      "Dry": 12,
+      "Width": 1,
+      "Height": 0.9,
+      "Cd": 0.08,
+      "Area": 0.5,
+      "Tolerance": 6,
+      "Geometry": {"Shape":"Cone","Top":0,"Bottom":1,"Length":0.9,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.45,"Y":0},"Angle":0,"Radial":false,"Size":1},
+        "bottom": {"Point":{"X":-0.45,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":1},
+        "left": {"Point":{"X":0,"Y":-0.5},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.5},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "shell",
+      "Kind": "Fairing",
+      "Dry": 60,
+      "Width": 2,
+      "Height": 2.4,
+      "Cd": 0.08,
+      "Area": 1,
+      "Tolerance": 6,
+      "Impulse": 65,
+      "Geometry": {"Shape":"Dome","Top":0,"Bottom":2,"Length":2.4,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":1.2,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-1.2,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "silk",
+      "Kind": "Chute",
+      "Dry": 22,
+      "Width": 2,
+      "Height": 0.28,
+      "Cd": 0.32,
+      "Area": 1,
+      "Tolerance": 6,
+      "CanopyArea": 145,
+      "OpenLimit": 9000,
+      "Inflation": 2.5,
+      "Geometry": {"Shape":"Cylinder","Top":2,"Bottom":2,"Length":0.28,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.14,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.14,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "strut",
+      "Kind": "Leg",
+      "Dry": 25,
+      "Width": 0.65,
+      "Height": 3.5,
+      "Cd": 0.32,
+      "Area": 0.325,
+      "Tolerance": 14,
+      "Stroke": 0.45,
+      "Geometry": {"Shape":"Truss","Top":0.65,"Bottom":0.65,"Length":3.5,"Exit":0},
+      "MaxTemperature": 880,
+      "WaterTolerance": 10,
+      "Ports": {
+        "left": {"Point":{"X":1.3,"Y":-0.325},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":1.3,"Y":0.325},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+      }
+    },
+    {
+      "Id": "tile",
+      "Kind": "Shield",
+      "Dry": 50,
+      "Width": 2,
+      "Height": 0.3,
+      "Cd": 0.32,
+      "Area": 1,
+      "Tolerance": 6,
+      "MaxTemperature": 3800,
+      "HeatFactor": 0.08,
+      "Geometry": {"Shape":"Dome","Top":2,"Bottom":2,"Length":0.3,"Exit":0},
+      "WaterTolerance": 9,
+      "Ports": {
+        "top": {"Point":{"X":0.15,"Y":0},"Angle":0,"Radial":false,"Size":2},
+        "bottom": {"Point":{"X":-0.15,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
+        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
       }
     }
-  },
-  {
-    "Id": "tank",
-    "Kind": "Tank",
-    "Dry": 80,
-    "Width": 2,
-    "Height": 3,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Capacity": 1500,
-    "Ports": {
-      "top": {
-        "Point": { "X": 1.5, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -1.5, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "leftB": {
-        "Point": { "X": -0.75, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "leftA": {
-        "Point": { "X": 0.75, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      },
-      "rightB": {
-        "Point": { "X": -0.75, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      },
-      "rightA": {
-        "Point": { "X": 0.75, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "long",
-    "Kind": "Tank",
-    "Dry": 200,
-    "Width": 2,
-    "Height": 7,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Capacity": 5000,
-    "Ports": {
-      "top": {
-        "Point": { "X": 3.5, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -3.5, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "leftB": {
-        "Point": { "X": -1.75, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "leftA": {
-        "Point": { "X": 1.75, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      },
-      "rightB": {
-        "Point": { "X": -1.75, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      },
-      "rightA": {
-        "Point": { "X": 1.75, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "sea",
-    "Kind": "Engine",
-    "Dry": 160,
-    "Width": 2,
-    "Height": 1.5,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Sea": 350000,
-    "Vacuum": 390000,
-    "Flow": 100,
-    "Gimbal": 0.09,
-    "Ports": {
-      "top": {
-        "Point": { "X": 0.75, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -0.75, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "vac",
-    "Kind": "Engine",
-    "Dry": 110,
-    "Width": 2,
-    "Height": 1.5,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Sea": 125000,
-    "Vacuum": 180000,
-    "Flow": 40,
-    "Gimbal": 0.12,
-    "Ports": {
-      "top": {
-        "Point": { "X": 0.75, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -0.75, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "joint",
-    "Kind": "Separator",
-    "Dry": 30,
-    "Width": 2,
-    "Height": 0.35,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Impulse": 30,
-    "Ports": {
-      "top": {
-        "Point": { "X": 0.175, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -0.175, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "side",
-    "Kind": "Separator",
-    "Dry": 20,
-    "Width": 0.4,
-    "Height": 0.6,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Impulse": 10,
-    "Ports": {
-      "left": {
-        "Point": { "X": 0, "Y": -0.2 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 0.2 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "fin",
-    "Kind": "Fins",
-    "Dry": 12,
-    "Width": 0.5,
-    "Height": 1,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Lift": 4,
-    "Ports": {
-      "top": {
-        "Point": { "X": 0.5, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -0.5, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -0.25 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 0.25 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  },
-  {
-    "Id": "nose",
-    "Kind": "Nose",
-    "Dry": 30,
-    "Width": 2,
-    "Height": 1,
-    "Cd": 0.05,
-    "Area": 0.4,
-    "Tolerance": 6,
-    "Ports": {
-      "top": {
-        "Point": { "X": 0.5, "Y": 0 },
-        "Angle": 0,
-        "Radial": false
-      },
-      "bottom": {
-        "Point": { "X": -0.5, "Y": 0 },
-        "Angle": 3.141592653589793,
-        "Radial": false
-      },
-      "left": {
-        "Point": { "X": 0, "Y": -1 },
-        "Angle": -1.5707963267948966,
-        "Radial": true
-      },
-      "right": {
-        "Point": { "X": 0, "Y": 1 },
-        "Angle": 1.5707963267948966,
-        "Radial": true
-      }
-    }
-  }
-]
+  ]
+}

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Sim;
 
 [JsonConverter(typeof(JsonStringEnumConverter<PartKind>))]
-public enum PartKind { Pod, Tank, Engine, Separator, Fins, Nose }
+public enum PartKind { Pod, Tank, Engine, Separator, Fins, Nose, Probe, Fairing, Mount, Solid, Adapter, Interstage, SideNose, Chute, Leg, Shield, Rcs, Dock, Solar }
 
 public readonly record struct Vec(double X, double Y)
 {
