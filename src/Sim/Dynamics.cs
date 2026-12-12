@@ -5,7 +5,7 @@ internal sealed class Piece(Node n)
     internal readonly Node N=n;
     internal Definition D=>N.Part;
     internal double Fuel=n.Part.Capacity,Thrust,Gimbal;
-    internal bool Enabled;
+    internal bool Enabled,Lit;
     internal double Mass=>D.Dry+Fuel;
     internal Piece Copy()=>(Piece)MemberwiseClone();
 }

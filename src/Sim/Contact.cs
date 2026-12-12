@@ -3,7 +3,7 @@ namespace Sim;
 public sealed partial class Simulation
 {
     int nextCraft=2;
-    readonly List<int> destroyed=[];
+    readonly List<PartState> destroyed=[];
     public int Count=>fleet.Count;
     public double TerrainHeight(double longitude)
     {
@@ -78,7 +78,7 @@ public sealed partial class Simulation
         {
             foreach(var p in hits)
             {
-                destroyed.Add(p.N.Id);b.Parts.Remove(p);
+                destroyed.Add(PartOf(b,p,false));b.Parts.Remove(p);
                 Emit(EventKind.Destroyed,b,p.N.Id);
             }
             Rebuild(b,[]);
