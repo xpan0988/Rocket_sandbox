@@ -82,20 +82,7 @@ public sealed partial class Simulation
     {
         events.Clear();
         Apply();
-        if(Warp>4)Warp=1;
-        for(int i=0;i<Warp;i++)
-        {
-            Time+=Step;
-            for(int j=fleet.Count-1;j>=0;j--)
-            {
-                var b=fleet[j];
-                bool grounded=b.Grounded;
-                b.Integrate(Earth,Time-Step,Step,b.Id!=Focus);
-                if(grounded && !b.Grounded)Emit(EventKind.Liftoff,b);
-                Observe(b);
-                if(!b.Grounded)Contact(b);
-            }
-        }
+        AdvanceFleet();
         return events.ToArray();
     }
 }
