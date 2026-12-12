@@ -8,8 +8,8 @@ public class ContactTests
         var b = Fixture.Simple(); var e = DynamicsTests.World;
         double x = e.Radius + 5.51 + b.Stats(10).Center.X;
         var sim = new Simulation(e, b, new(new(x, 0), new(-1, e.Rotation * x)));
-        Assert.DoesNotContain(sim.Tick(),s=>s.Kind==EventKind.Landing);
-        var frame=sim.Advance(2);Assert.True(frame.State.Vessels[0].Landed,frame.State.Vessels[0].ToString());Assert.Contains(frame.Events,s=>s.Kind==EventKind.Landing);
+        Assert.DoesNotContain(sim.Tick(), s => s.Kind == EventKind.Landing);
+        var frame = sim.Advance(2); Assert.True(frame.State.Vessels[0].Landed, frame.State.Vessels[0].ToString()); Assert.Contains(frame.Events, s => s.Kind == EventKind.Landing);
         sim.Submit(new(ActionKind.Stage)); sim.Submit(new(ActionKind.Throttle, 1));
         Assert.Contains(sim.Tick(), s => s.Kind == EventKind.Liftoff);
     }

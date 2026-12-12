@@ -29,7 +29,7 @@ public sealed partial class Simulation
         stages = blueprint.Stages();
         Craft body = new(1, blueprint.Ordered().Select(n => new Piece(n with
         {
-            Part = n.Part with { Ports = new Dictionary<string, Port>(n.Part.Ports), Resources=new Dictionary<Resource,double>(n.Part.Resources) }
+            Part = n.Part with { Ports = new Dictionary<string, Port>(n.Part.Ports), Resources = new Dictionary<Resource, double>(n.Part.Resources) }
         })).ToList());
         body.Measure();
         if (start is { } s)
@@ -54,7 +54,7 @@ public sealed partial class Simulation
             ActionKind.Pitch => Math.Abs(v) > 1,
             ActionKind.Sas => v != 0 && v != 1,
             ActionKind.Warp => v % 1 != 0 || !(v is >= 1 and <= 4 or >= 10 and <= 1000),
-            ActionKind.Jettison or ActionKind.Deploy=>v%1!=0 || v<0 || v>int.MaxValue,
+            ActionKind.Jettison or ActionKind.Deploy => v % 1 != 0 || v < 0 || v > int.MaxValue,
             ActionKind.Focus => v % 1 != 0 || v < 1 || v > int.MaxValue,
             _ => false
         })
@@ -79,19 +79,19 @@ public sealed partial class Simulation
                 case ActionKind.Sas: b.Sas = cmd.Value != 0; b.Hold = b.Angle; break;
                 case ActionKind.Warp: Warp = (int)cmd.Value; break;
                 case ActionKind.Deploy:
-                    var chutes=b.Parts.Where(p=>p.D.Kind==PartKind.Chute && (cmd.Value==0||p.N.Id==cmd.Value)).ToArray();
-                    if(chutes.Length==0)Emit(EventKind.Rejected,b);
-                    foreach(var chute in chutes)chute.Enabled=true;
+                    var chutes = b.Parts.Where(p => p.D.Kind == PartKind.Chute && (cmd.Value == 0 || p.N.Id == cmd.Value)).ToArray();
+                    if (chutes.Length == 0) Emit(EventKind.Rejected, b);
+                    foreach (var chute in chutes) chute.Enabled = true;
                     break;
-                case ActionKind.Jettison: Jettison(b,(int)cmd.Value); break;
+                case ActionKind.Jettison: Jettison(b, (int)cmd.Value); break;
                 case ActionKind.Stage:
                     if (b.Stage >= stages.Length) { Emit(EventKind.Rejected, b); break; }
                     var group = stages[b.Stage++];
                     Detach(b, group);
-                    foreach(int id in group)
-                        if(b.Parts.Any(p=>p.N.Id==id && p.D.Kind==PartKind.Fairing))Jettison(b,id);
+                    foreach (int id in group)
+                        if (b.Parts.Any(p => p.N.Id == id && p.D.Kind == PartKind.Fairing)) Jettison(b, id);
                     foreach (var p in b.Parts)
-                        if (group.Contains(p.N.Id) && (p.D.IsMotor||p.D.Kind==PartKind.Chute)) p.Enabled = true;
+                        if (group.Contains(p.N.Id) && (p.D.IsMotor || p.D.Kind == PartKind.Chute)) p.Enabled = true;
                     Emit(EventKind.Stage, b); break;
             }
         }

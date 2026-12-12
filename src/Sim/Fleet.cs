@@ -3,28 +3,37 @@ namespace Sim;
 public enum Precision { Foreground, Ballistic, Rails }
 public sealed partial class Simulation
 {
-    int nextFragment=-1;
-    void Jettison(Craft b,int id)
+    int nextFragment = -1;
+    void Jettison(Craft b, int id)
     {
-        var shell=b.Parts.Find(p=>p.D.Kind==PartKind.Fairing && p.Half==0 && (id==0 || p.N.Id==id));
-        if(shell==null || b.Parts.Count==1){Emit(EventKind.Rejected,b,id);return;}
-        var d=shell.D;
-        var normal=new Vec(0,1).Rotate(shell.N.Angle);
-        var half=d with {Width=d.Width/2,Dry=d.Dry/2,Area=d.Area/2,
-            Geometry=d.Geometry with { Top=d.Geometry.Top/2,Bottom=d.Geometry.Bottom/2 }};
+        var shell = b.Parts.Find(p => p.D.Kind == PartKind.Fairing && p.Half == 0 && (id == 0 || p.N.Id == id));
+        if (shell == null || b.Parts.Count == 1) { Emit(EventKind.Rejected, b, id); return; }
+        var d = shell.D;
+        var normal = new Vec(0, 1).Rotate(shell.N.Angle);
+        var half = d with
+        {
+            Width = d.Width / 2,
+            Dry = d.Dry / 2,
+            Area = d.Area / 2,
+            Geometry = d.Geometry with { Top = d.Geometry.Top / 2, Bottom = d.Geometry.Bottom / 2 }
+        };
         b.Parts.Remove(shell);
-        foreach(int side in new[]{-1,1})
+        foreach (int side in new[] { -1, 1 })
         {
-            var n=shell.N with {Mount=new Mount(nextFragment--,d.Id),Part=half,
-                Position=shell.N.Position+normal*(side*d.Width/4)};
-            b.Parts.Add(new Piece(n){Half=side,Temperature=shell.Temperature});
+            var n = shell.N with
+            {
+                Mount = new Mount(nextFragment--, d.Id),
+                Part = half,
+                Position = shell.N.Position + normal * (side * d.Width / 4)
+            };
+            b.Parts.Add(new Piece(n) { Half = side, Temperature = shell.Temperature });
         }
-        foreach(var child in Rebuild(b,[]).Skip(1))
+        foreach (var child in Rebuild(b, []).Skip(1))
         {
-            var piece=child.Parts[0];
-            child.V+=normal.Rotate(b.Angle)*(piece.Half*d.Impulse/child.Mass);
+            var piece = child.Parts[0];
+            child.V += normal.Rotate(b.Angle) * (piece.Half * d.Impulse / child.Mass);
         }
-        Emit(EventKind.FairingReleased,b,shell.N.Id);
+        Emit(EventKind.FairingReleased, b, shell.N.Id);
     }
 
     partial void Detach(Craft b, int[] stage)
@@ -38,9 +47,9 @@ public sealed partial class Simulation
             var upper = groups.Single(g => g.Parts.Any(p => p.N.Id == joint.N.Parent));
             var plug = joint.D.Ports[joint.N.Mount.Plug];
             var kick = new Vec(-joint.D.Impulse, 0).Rotate(b.Angle + joint.N.Angle + plug.Angle);
-            Vec interfacePoint=lower.R+lower.Arm(joint)+plug.Point.Rotate(lower.Angle+joint.N.Angle);
-            Impulse(lower,interfacePoint-lower.R,kick);
-            Impulse(upper,interfacePoint-upper.R,kick*(-1));
+            Vec interfacePoint = lower.R + lower.Arm(joint) + plug.Point.Rotate(lower.Angle + joint.N.Angle);
+            Impulse(lower, interfacePoint - lower.R, kick);
+            Impulse(upper, interfacePoint - upper.R, kick * (-1));
             foreach (var p in lower.Parts) p.Thrust = p.Gimbal = 0;
         }
     }
@@ -98,16 +107,16 @@ public sealed partial class Simulation
                     (b.R, b.V) = orbit.Coast(b.R, b.V, dt);
                     b.A = Earth.Gravity(b.R);
                     b.Angle = Math.IEEERemainder(b.Angle + b.Spin * dt, Math.Tau);
-                    foreach (var p in b.Parts) p.Heating=p.Thrust = p.Gimbal = 0;
+                    foreach (var p in b.Parts) p.Heating = p.Thrust = p.Gimbal = 0;
                 }
                 else
                 {
-                    UpdateCanopies(b,dt);
+                    UpdateCanopies(b, dt);
                     b.Integrate(Earth, Time - dt, dt, b.Id != Focus);
                 }
                 if (grounded && !b.Grounded) Emit(EventKind.Liftoff, b);
                 Observe(b);
-                if(Thermal(b,dt))continue;
+                if (Thermal(b, dt)) continue;
                 if (!b.Grounded) Contact(b);
             }
         }

@@ -4,16 +4,16 @@ public enum Canopy { Packed, Reefed, Open, Failed }
 public sealed record EngineState(int Id, double Throttle, double Thrust, bool Ignited, double Gimbal);
 public sealed record PartState(int Id, string Type, Vec Position, double Angle, double Fuel, bool Exists)
 {
-    public double Temperature {get;init;}
-    public double Exposure {get;init;}
-    public double Heating {get;init;}
-    public Canopy Canopy {get;init;}
-    public double Compression {get;init;}
-    public int FairingHalf {get;init;}
-    public IReadOnlyDictionary<Resource,double> Resources {get;init;}=new Dictionary<Resource,double>{{Resource.Liquid,Fuel}};
+    public double Temperature { get; init; }
+    public double Exposure { get; init; }
+    public double Heating { get; init; }
+    public Canopy Canopy { get; init; }
+    public double Compression { get; init; }
+    public int FairingHalf { get; init; }
+    public IReadOnlyDictionary<Resource, double> Resources { get; init; } = new Dictionary<Resource, double> { { Resource.Liquid, Fuel } };
     [Obsolete("Use Resources")]
-    public double Fuel {get=>Resources.GetValueOrDefault(Resource.Liquid)+Resources.GetValueOrDefault(Resource.Solid);init=>Resources=new Dictionary<Resource,double>{{Resource.Liquid,value}};}
-    public bool HasFuel => Resources.GetValueOrDefault(Resource.Liquid)>0 || Resources.GetValueOrDefault(Resource.Solid)>0;
+    public double Fuel { get => Resources.GetValueOrDefault(Resource.Liquid) + Resources.GetValueOrDefault(Resource.Solid); init => Resources = new Dictionary<Resource, double> { { Resource.Liquid, value } }; }
+    public bool HasFuel => Resources.GetValueOrDefault(Resource.Liquid) > 0 || Resources.GetValueOrDefault(Resource.Solid) > 0;
     public bool Destroyed => !Exists;
 }
 public sealed record VesselState(int Id, Precision Precision, Vec Position, Vec Velocity, Vec Acceleration,
@@ -21,8 +21,8 @@ public sealed record VesselState(int Id, Precision Precision, Vec Position, Vec 
     double Height, double Vertical, double Horizontal, Air Air, double DynamicPressure, double Mach, double Heating,
     Orbit Orbit, double Throttle, double Pitch, bool Sas, int NextStage, IReadOnlyList<PartState> Parts, IReadOnlyList<EngineState> Engines)
 {
-    public bool Splashed {get;init;}
-    public SurfaceSample Surface {get;init;}
+    public bool Splashed { get; init; }
+    public SurfaceSample Surface { get; init; }
 }
 public sealed record WorldState(double Time, int Warp, int Focus, Vec Sun, Planet Earth, bool CanWarp,
     IReadOnlyList<VesselState> Vessels, IReadOnlyList<PartState> Destroyed);
@@ -45,10 +45,17 @@ public sealed partial class Simulation
         Array.AsReadOnly(fleet.Select(SnapshotOf).ToArray()), Array.AsReadOnly(destroyed.ToArray()));
     PartState PartOf(Craft b, Piece p, bool exists = true)
     {
-        var amounts=new Dictionary<Resource,double>(p.D.Resources);
-        if(p.D.Amount>0) amounts[p.D.Propellant]=p.Fuel;
-        return new(p.N.Id,p.D.Id,b.R+b.Arm(p),b.Angle+p.N.Angle,p.Fuel,exists){
-            Canopy=p.Canopy,Compression=p.Compression,Temperature=p.Temperature,Exposure=p.Exposure,Heating=p.Heating,FairingHalf=p.Half,Resources=new System.Collections.ObjectModel.ReadOnlyDictionary<Resource,double>(amounts)
+        var amounts = new Dictionary<Resource, double>(p.D.Resources);
+        if (p.D.Amount > 0) amounts[p.D.Propellant] = p.Fuel;
+        return new(p.N.Id, p.D.Id, b.R + b.Arm(p), b.Angle + p.N.Angle, p.Fuel, exists)
+        {
+            Canopy = p.Canopy,
+            Compression = p.Compression,
+            Temperature = p.Temperature,
+            Exposure = p.Exposure,
+            Heating = p.Heating,
+            FairingHalf = p.Half,
+            Resources = new System.Collections.ObjectModel.ReadOnlyDictionary<Resource, double>(amounts)
         };
     }
     VesselState SnapshotOf(Craft b)
@@ -61,8 +68,10 @@ public sealed partial class Simulation
             Orbit.Measure(Earth, b.R, b.V), b.Throttle, b.Pitch, b.Sas, b.Stage,
             Array.AsReadOnly(b.Parts.Select(p => PartOf(b, p)).ToArray()),
             Array.AsReadOnly(b.Parts.Where(p => p.D.IsMotor).Select(p =>
-                new EngineState(p.N.Id, p.Thrust>0?p.Setting(b.Throttle):0, p.Thrust, p.Thrust > 0, p.Gimbal)).ToArray())){
-            Splashed=b.Splashed,Surface=SurfaceAt(Math.Atan2(b.R.Y,b.R.X)-Earth.Rotation*Time)
+                new EngineState(p.N.Id, p.Thrust > 0 ? p.Setting(b.Throttle) : 0, p.Thrust, p.Thrust > 0, p.Gimbal)).ToArray()))
+        {
+            Splashed = b.Splashed,
+            Surface = SurfaceAt(Math.Atan2(b.R.Y, b.R.X) - Earth.Rotation * Time)
         };
     }
     partial void Observe(Craft b)
@@ -90,7 +99,7 @@ public sealed partial class Simulation
             if (!p.D.IsMotor) continue;
             bool lit = p.Thrust > 0;
             if (lit && !p.Lit) Emit(EventKind.Ignition, b, p.N.Id);
-            if (lit && (p.Solid?p.Fuel<=0:!b.Parts.Any(t => !t.Solid && t.N.Circuit == p.N.Circuit && t.Fuel > 0)))
+            if (lit && (p.Solid ? p.Fuel <= 0 : !b.Parts.Any(t => !t.Solid && t.N.Circuit == p.N.Circuit && t.Fuel > 0)))
             {
                 Emit(EventKind.FuelDepleted, b, p.N.Id);
                 Emit(EventKind.Shutdown, b, p.N.Id);

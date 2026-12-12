@@ -6,14 +6,14 @@ internal sealed class Piece(Node n)
     internal Definition D => N.Part;
     internal double Fuel = n.Part.Amount, Thrust, Gimbal;
     internal bool Enabled, Lit;
-    internal double Exposure=1,Temperature=288,Heating;
+    internal double Exposure = 1, Temperature = 288, Heating;
     internal Canopy Canopy;
     internal double OpenTime;
-    internal double ChuteArea=>D.CanopyArea*(Canopy==Canopy.Open?1:Canopy==Canopy.Reefed?.25:0);
+    internal double ChuteArea => D.CanopyArea * (Canopy == Canopy.Open ? 1 : Canopy == Canopy.Reefed ? .25 : 0);
     internal double Compression;
     internal int Half;
-    internal bool Solid => D.Kind==PartKind.Solid;
-    internal double Setting(double throttle)=>Enabled?(Solid?1:throttle):0;
+    internal bool Solid => D.Kind == PartKind.Solid;
+    internal double Setting(double throttle) => Enabled ? (Solid ? 1 : throttle) : 0;
     internal double Mass => D.Dry + Fuel;
     internal Piece Copy() => (Piece)MemberwiseClone();
 }
@@ -24,7 +24,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
     internal List<Piece> Parts = parts;
     internal Vec R, V, A, Center;
     internal double Mass, Inertia, Angle, Spin, Throttle, Pitch, Hold;
-    internal bool Sas, Grounded,Splashed;
+    internal bool Sas, Grounded, Splashed;
     internal double Rest;
     internal int Stage;
     internal double Peak = 0, LastMach = 0;
@@ -44,7 +44,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
     }
     internal Vec Arm(Piece p) => (p.N.Position - Center).Rotate(Angle);
     internal double Extent => Parts.Max(p => (p.N.Position - Center).Length + p.D.Height + p.D.Width);
-    internal bool Powered => Parts.Any(p => p.Setting(Throttle)>0 && (p.Solid?p.Fuel>0:Parts.Any(t => !t.Solid && t.N.Circuit == p.N.Circuit && t.Fuel > 0)));
+    internal bool Powered => Parts.Any(p => p.Setting(Throttle) > 0 && (p.Solid ? p.Fuel > 0 : Parts.Any(t => !t.Solid && t.N.Circuit == p.N.Circuit && t.Fuel > 0)));
 
     // Tanks in a circuit drain proportionally. Competing engines share the last partial tick.
     internal void Burn(double dt, double pressure)
@@ -52,7 +52,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
         Supply.Clear(); Demand.Clear();
         foreach (var p in Parts)
         {
-            if(p.Solid)continue;
+            if (p.Solid) continue;
             int c = p.N.Circuit;
             if (p.Fuel > 0) Supply[c] = Supply.GetValueOrDefault(c) + p.Fuel;
             if (p.Enabled && p.D.IsMotor) Demand[c] = Demand.GetValueOrDefault(c) + p.D.Flow * dt * Throttle;
@@ -60,7 +60,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
         foreach (var p in Parts)
         {
             int c = p.N.Circuit;
-            double available = p.Solid?p.Fuel:Supply.GetValueOrDefault(c), wanted = p.Solid?p.Setting(Throttle)*dt*p.D.Flow:Demand.GetValueOrDefault(c);
+            double available = p.Solid ? p.Fuel : Supply.GetValueOrDefault(c), wanted = p.Solid ? p.Setting(Throttle) * dt * p.D.Flow : Demand.GetValueOrDefault(c);
             if (p.Fuel > 0)
             {
                 p.Fuel *= Math.Max(0, 1 - wanted / available);
@@ -89,9 +89,9 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             double error = Math.IEEERemainder(Hold - Angle, Math.Tau);
             input = Math.Clamp(Inertia * (9 * error - 6 * Spin) / (authority + wheel), -1, 1);
         }
-        bool ballistic=background && !Powered;
+        bool ballistic = background && !Powered;
         double torque = input * wheel;
-        if(air.Density>0)Expose(V-earth.Surface(R)-air.Wind);
+        if (air.Density > 0) Expose(V - earth.Surface(R) - air.Wind);
         Vec force = default;
         foreach (var p in Parts)
         {
@@ -99,16 +99,16 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             var axis = new Vec(1, 0).Rotate(Angle + p.N.Angle);
             p.Gimbal = p.Thrust > 0 ? input * p.D.Gimbal * Math.Sign(arm.Dot(axis)) : 0;
             var f = axis.Rotate(p.Gimbal) * p.Thrust;
-            p.Heating=0;
+            p.Heating = 0;
             if (air.Density > 0)
             {
                 Vec velocity = V - earth.Surface(R) - air.Wind;
                 if (!ballistic) velocity += arm.Tangent * (Spin - earth.Rotation);
                 double speed = velocity.Length;
                 double mach = speed / earth.Sound;
-                p.Heating=.5*air.Density*speed*speed*speed*p.Exposure;
+                p.Heating = .5 * air.Density * speed * speed * speed * p.Exposure;
                 double drag = p.Exposure * p.D.Area * p.D.Cd * (1 + .65 * Math.Exp(-32 * (mach - 1.05) * (mach - 1.05)));
-                f -= velocity * (.5 * air.Density * speed * (drag+p.ChuteArea));
+                f -= velocity * (.5 * air.Density * speed * (drag + p.ChuteArea));
                 if (!ballistic && p.D.Lift > 0)
                     f -= axis.Tangent * (.5 * air.Density * speed * p.D.Lift * velocity.Dot(axis.Tangent));
             }
@@ -124,7 +124,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             A = R * (-earth.Rotation * earth.Rotation);
             return;
         }
-        if(Grounded){Rest=0;Splashed=false;foreach(var p in Parts)p.Compression=0;}
+        if (Grounded) { Rest = 0; Splashed = false; foreach (var p in Parts) p.Compression = 0; }
         Grounded = false;
         // Kick-drift-kick for gravity. Evaluate nonconservative loads once per tick.
         R += V * dt + A * (.5 * dt * dt);

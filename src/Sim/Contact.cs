@@ -1,8 +1,8 @@
 namespace Sim;
 
-public readonly record struct SurfaceSample(double Elevation,double Depth,Vec Normal)
+public readonly record struct SurfaceSample(double Elevation, double Depth, Vec Normal)
 {
-    public bool Water=>Depth>0;
+    public bool Water => Depth > 0;
 }
 public sealed partial class Simulation
 {
@@ -18,12 +18,12 @@ public sealed partial class Simulation
     }
     public SurfaceSample SurfaceAt(double longitude)
     {
-        double h=TerrainHeight(longitude);
-        double slope=h<=0?0:(TerrainHeight(longitude+1e-6)-TerrainHeight(longitude-1e-6))/(2e-6*(Earth.Radius+h));
-        return new(Math.Max(0,h),Math.Max(0,-h),new Vec(1,0).Rotate(longitude-Math.Atan(slope)));
+        double h = TerrainHeight(longitude);
+        double slope = h <= 0 ? 0 : (TerrainHeight(longitude + 1e-6) - TerrainHeight(longitude - 1e-6)) / (2e-6 * (Earth.Radius + h));
+        return new(Math.Max(0, h), Math.Max(0, -h), new Vec(1, 0).Rotate(longitude - Math.Atan(slope)));
     }
-    public double Clearance(Vec position,double time)=>position.Length-Earth.Radius-
-        Math.Max(0,TerrainHeight(Math.Atan2(position.Y,position.X)-Earth.Rotation*time));
+    public double Clearance(Vec position, double time) => position.Length - Earth.Radius -
+        Math.Max(0, TerrainHeight(Math.Atan2(position.Y, position.X) - Earth.Rotation * time));
 
     // Disconnected components inherit the velocity field at their own new centers.
     List<Craft> Rebuild(Craft b, HashSet<int> cuts)
@@ -62,114 +62,114 @@ public sealed partial class Simulation
     }
 
     readonly record struct Touch(Vec Arm, Vec Normal, double Penetration, Piece Piece);
-    readonly List<Touch> contacts=[];
+    readonly List<Touch> contacts = [];
 
-    static Vec Corner(Craft b,Piece p,int i)
+    static Vec Corner(Craft b, Piece p, int i)
     {
-        var axis=new Vec(1,0).Rotate(b.Angle+p.N.Angle);
-        return b.Arm(p)+axis*((i%2-.5)*p.D.Height)+axis.Tangent*((i/2-.5)*p.D.Width);
+        var axis = new Vec(1, 0).Rotate(b.Angle + p.N.Angle);
+        return b.Arm(p) + axis * ((i % 2 - .5) * p.D.Height) + axis.Tangent * ((i / 2 - .5) * p.D.Width);
     }
-    static double InverseMass(Craft b,Vec arm,Vec dir)
+    static double InverseMass(Craft b, Vec arm, Vec dir)
     {
-        double lever=arm.Cross(dir);
-        return 1/b.Mass+lever*lever/b.Inertia;
+        double lever = arm.Cross(dir);
+        return 1 / b.Mass + lever * lever / b.Inertia;
     }
-    static void Impulse(Craft b,Vec arm,Vec impulse)
+    static void Impulse(Craft b, Vec arm, Vec impulse)
     {
-        b.V+=impulse/b.Mass;
-        b.Spin+=arm.Cross(impulse)/b.Inertia;
+        b.V += impulse / b.Mass;
+        b.Spin += arm.Cross(impulse) / b.Inertia;
     }
-    Vec Relative(Craft b,Vec arm)=>b.V+arm.Tangent*b.Spin-Earth.Surface(b.R+arm);
+    Vec Relative(Craft b, Vec arm) => b.V + arm.Tangent * b.Spin - Earth.Surface(b.R + arm);
 
     partial void Contact(Craft b)
     {
-        if(b.R.Length-Earth.Radius>Earth.Terrain+b.Extent){b.Rest=0;return;}
+        if (b.R.Length - Earth.Radius > Earth.Terrain + b.Extent) { b.Rest = 0; return; }
         contacts.Clear();
-        List<Piece>? lost=null;
-        bool wet=false;
-        double correction=0;
-        foreach(var p in b.Parts)
+        List<Piece>? lost = null;
+        bool wet = false;
+        double correction = 0;
+        foreach (var p in b.Parts)
         {
-            p.Compression=0;
-            bool broken=false;
-            for(int i=0;i<4;i++)
+            p.Compression = 0;
+            bool broken = false;
+            for (int i = 0; i < 4; i++)
             {
-                var arm=Corner(b,p,i);
-                var pos=b.R+arm;
-                double gap=Clearance(pos,Time);
-                if(gap>0)continue;
-                if(p.D.Kind==PartKind.Leg && (i%2==1 || (i>=2)!=(p.N.Position.Y>0)))continue;
-                var s=SurfaceAt(Math.Atan2(pos.Y,pos.X)-Earth.Rotation*Time);
-                wet|=s.Water;
-                var normal=s.Normal.Rotate(Earth.Rotation*Time);
-                double speed=Math.Max(0,-Relative(b,arm).Dot(normal));
-                if(speed>(s.Water?p.D.WaterTolerance:p.D.Tolerance))broken=true;
-                double travel=s.Water?0:p.D.Stroke;
-                p.Compression=Math.Max(p.Compression,Math.Min(-gap,travel));
-                correction=Math.Max(correction,-gap-travel);
-                contacts.Add(new(arm,normal,-gap,p));
+                var arm = Corner(b, p, i);
+                var pos = b.R + arm;
+                double gap = Clearance(pos, Time);
+                if (gap > 0) continue;
+                if (p.D.Kind == PartKind.Leg && (i % 2 == 1 || (i >= 2) != (p.N.Position.Y > 0))) continue;
+                var s = SurfaceAt(Math.Atan2(pos.Y, pos.X) - Earth.Rotation * Time);
+                wet |= s.Water;
+                var normal = s.Normal.Rotate(Earth.Rotation * Time);
+                double speed = Math.Max(0, -Relative(b, arm).Dot(normal));
+                if (speed > (s.Water ? p.D.WaterTolerance : p.D.Tolerance)) broken = true;
+                double travel = s.Water ? 0 : p.D.Stroke;
+                p.Compression = Math.Max(p.Compression, Math.Min(-gap, travel));
+                correction = Math.Max(correction, -gap - travel);
+                contacts.Add(new(arm, normal, -gap, p));
             }
-            if(broken)(lost??=[]).Add(p);
+            if (broken) (lost ??= []).Add(p);
         }
-        if(lost!=null){Destroy(b,lost);return;}
-        if(contacts.Count==0){b.Rest=0;return;}
-        Vec up=b.R/b.R.Length;
-        b.R+=up*correction;
-        if(wet)
+        if (lost != null) { Destroy(b, lost); return; }
+        if (contacts.Count == 0) { b.Rest = 0; return; }
+        Vec up = b.R / b.R.Length;
+        b.R += up * correction;
+        if (wet)
         {
             // Buoyancy and angular drag are approximated by settling at sea level.
-            b.V=Earth.Surface(b.R);b.Spin=Earth.Rotation;
-            b.Grounded=b.Splashed=true;
-            Emit(EventKind.Splashdown,b);
+            b.V = Earth.Surface(b.R); b.Spin = Earth.Rotation;
+            b.Grounded = b.Splashed = true;
+            Emit(EventKind.Splashdown, b);
             return;
         }
         // Compliant feet absorb energy before reaching their hard travel stops.
-        foreach(var c in contacts)
+        foreach (var c in contacts)
         {
-            double stroke=c.Piece.D.Stroke;
-            if(stroke<=0 || c.Penetration>=stroke)continue;
-            double vn=Relative(b,c.Arm).Dot(c.Normal);
-            double rate=c.Piece.D.Tolerance/stroke;
-            double dv=Math.Max(0,rate*(rate*c.Penetration-1.5*vn)*Step);
-            double impulse=dv/InverseMass(b,c.Arm,c.Normal);
-            Impulse(b,c.Arm,c.Normal*impulse);
-            Friction(b,c,impulse);
+            double stroke = c.Piece.D.Stroke;
+            if (stroke <= 0 || c.Penetration >= stroke) continue;
+            double vn = Relative(b, c.Arm).Dot(c.Normal);
+            double rate = c.Piece.D.Tolerance / stroke;
+            double dv = Math.Max(0, rate * (rate * c.Penetration - 1.5 * vn) * Step);
+            double impulse = dv / InverseMass(b, c.Arm, c.Normal);
+            Impulse(b, c.Arm, c.Normal * impulse);
+            Friction(b, c, impulse);
         }
         // Sequential non-penetration impulses converge for multiple simultaneous supports.
-        var normalSum=new double[contacts.Count];
-        var frictionSum=new double[contacts.Count];
-        for(int pass=0;pass<32;pass++)
-            for(int k=0;k<contacts.Count;k++)
+        var normalSum = new double[contacts.Count];
+        var frictionSum = new double[contacts.Count];
+        for (int pass = 0; pass < 32; pass++)
+            for (int k = 0; k < contacts.Count; k++)
             {
-                var c=contacts[k];
-                if(c.Penetration<c.Piece.D.Stroke)continue;
-                double vn=Relative(b,c.Arm).Dot(c.Normal);
-                double total=Math.Max(0,normalSum[k]-vn/InverseMass(b,c.Arm,c.Normal));
-                Impulse(b,c.Arm,c.Normal*(total-normalSum[k]));
-                normalSum[k]=total;
-                Vec tangent=c.Normal.Tangent;
-                double vt=Relative(b,c.Arm).Dot(tangent);
-                double friction=Math.Clamp(frictionSum[k]-vt/InverseMass(b,c.Arm,tangent),-.72*total,.72*total);
-                Impulse(b,c.Arm,tangent*(friction-frictionSum[k]));
-                frictionSum[k]=friction;
+                var c = contacts[k];
+                if (c.Penetration < c.Piece.D.Stroke) continue;
+                double vn = Relative(b, c.Arm).Dot(c.Normal);
+                double total = Math.Max(0, normalSum[k] - vn / InverseMass(b, c.Arm, c.Normal));
+                Impulse(b, c.Arm, c.Normal * (total - normalSum[k]));
+                normalSum[k] = total;
+                Vec tangent = c.Normal.Tangent;
+                double vt = Relative(b, c.Arm).Dot(tangent);
+                double friction = Math.Clamp(frictionSum[k] - vt / InverseMass(b, c.Arm, tangent), -.72 * total, .72 * total);
+                Impulse(b, c.Arm, tangent * (friction - frictionSum[k]));
+                frictionSum[k] = friction;
             }
 
-        bool supported=contacts.Any(c=>up.Cross(c.Arm)<=0) && contacts.Any(c=>up.Cross(c.Arm)>=0);
+        bool supported = contacts.Any(c => up.Cross(c.Arm) <= 0) && contacts.Any(c => up.Cross(c.Arm) >= 0);
         // At static compression the split kick leaves half a gravity step in the post-contact velocity.
-        Vec residual=b.V-Earth.Surface(b.R);
-        if(contacts.Any(c=>c.Piece.D.Stroke>0)) residual+=b.A*(Step*.5);
-        bool slow=residual.Length<.08 && Math.Abs(b.Spin-Earth.Rotation)<.03;
-        b.Rest=supported && slow?b.Rest+Step:0;
-        if(b.Rest<.24)return;
-        b.Grounded=true;
-        b.V=Earth.Surface(b.R);b.Spin=Earth.Rotation;
-        Emit(EventKind.Landing,b);
+        Vec residual = b.V - Earth.Surface(b.R);
+        if (contacts.Any(c => c.Piece.D.Stroke > 0)) residual += b.A * (Step * .5);
+        bool slow = residual.Length < .08 && Math.Abs(b.Spin - Earth.Rotation) < .03;
+        b.Rest = supported && slow ? b.Rest + Step : 0;
+        if (b.Rest < .24) return;
+        b.Grounded = true;
+        b.V = Earth.Surface(b.R); b.Spin = Earth.Rotation;
+        Emit(EventKind.Landing, b);
     }
-    void Friction(Craft b,Touch c,double normalImpulse)
+    void Friction(Craft b, Touch c, double normalImpulse)
     {
-        var tangent=c.Normal.Tangent;
-        double limit=.72*normalImpulse;
-        double j=-Relative(b,c.Arm).Dot(tangent)/InverseMass(b,c.Arm,tangent);
-        Impulse(b,c.Arm,tangent*Math.Clamp(j,-limit,limit));
+        var tangent = c.Normal.Tangent;
+        double limit = .72 * normalImpulse;
+        double j = -Relative(b, c.Arm).Dot(tangent) / InverseMass(b, c.Arm, tangent);
+        Impulse(b, c.Arm, tangent * Math.Clamp(j, -limit, limit));
     }
 }

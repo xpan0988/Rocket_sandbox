@@ -9,7 +9,7 @@ public sealed partial class Simulation
         if (Active is not { } b) return new([], false, false);
         List<Vec> points = [b.R];
         if (b.Grounded) return new(points.AsReadOnly(), true, false);
-        bool burningSolid=b.Parts.Any(p=>p.Solid && p.Enabled && p.Fuel>0);
+        bool burningSolid = b.Parts.Any(p => p.Solid && p.Enabled && p.Fuel > 0);
         var orbit = Orbit.Measure(Earth, b.R, b.V);
         if (!burningSolid && b.R.Length - Earth.Radius >= Earth.AtmosphereHeight)
         {
@@ -37,49 +37,49 @@ public sealed partial class Simulation
         }
         // Freeze attitude and aggregate the current silhouette once. This forecast
         // never advances the live thermal, recovery or staging state.
-        var copy=new Craft(0,b.Parts.Select(p=>p.Copy()).ToList()) {R=b.R,V=b.V,Angle=b.Angle};
+        var copy = new Craft(0, b.Parts.Select(p => p.Copy()).ToList()) { R = b.R, V = b.V, Angle = b.Angle };
         copy.Measure();
-        copy.Expose(b.V-Earth.Surface(b.R));
-        double area=copy.Parts.Sum(p=>p.Exposure*p.D.Area*p.D.Cd);
-        double canopy=copy.Parts.Sum(p=>p.ChuteArea);
-        var solids=copy.Parts.Where(p=>p.Solid && p.Enabled && p.Fuel>0).ToArray();
-        Vec up=b.R/b.R.Length;
-        double foot=0;
-        foreach(var p in copy.Parts)
-            for(int k=0;k<4;k++)foot=Math.Max(foot,-up.Dot(Corner(copy,p,k)));
+        copy.Expose(b.V - Earth.Surface(b.R));
+        double area = copy.Parts.Sum(p => p.Exposure * p.D.Area * p.D.Cd);
+        double canopy = copy.Parts.Sum(p => p.ChuteArea);
+        var solids = copy.Parts.Where(p => p.Solid && p.Enabled && p.Fuel > 0).ToArray();
+        Vec up = b.R / b.R.Length;
+        double foot = 0;
+        foreach (var p in copy.Parts)
+            for (int k = 0; k < 4; k++) foot = Math.Max(foot, -up.Dot(Corner(copy, p, k)));
 
-        int stride=Math.Max(1,(int)Math.Ceiling((double)limit/samples));
-        int elapsed=0;
-        long next=stride;
-        while(elapsed<limit)
+        int stride = Math.Max(1, (int)Math.Ceiling((double)limit / samples));
+        int elapsed = 0;
+        long next = stride;
+        while (elapsed < limit)
         {
-            Vec r=copy.R,v=copy.V;
-            var air=Earth.Atmosphere(r,Time+elapsed*Step);
-            Vec relative=v-Earth.Surface(r)-air.Wind;
-            double speed=relative.Length;
-            double mach=speed/Earth.Sound;
-            double drag=area*(1+.65*Math.Exp(-32*(mach-1.05)*(mach-1.05)))+canopy;
-            double rate=.5*air.Density*speed*drag/copy.Mass;
-            int ticks=Math.Min(10,limit-elapsed);
-            if(rate*ticks*Step>.15 || Clearance(r,Time+elapsed*Step)-foot<speed*.25+1)ticks=1;
-            double dt=ticks*Step;
-            Vec a=Earth.Gravity(r)-relative*(rate/(1+rate*dt));
-            foreach(var motor in solids)
+            Vec r = copy.R, v = copy.V;
+            var air = Earth.Atmosphere(r, Time + elapsed * Step);
+            Vec relative = v - Earth.Surface(r) - air.Wind;
+            double speed = relative.Length;
+            double mach = speed / Earth.Sound;
+            double drag = area * (1 + .65 * Math.Exp(-32 * (mach - 1.05) * (mach - 1.05))) + canopy;
+            double rate = .5 * air.Density * speed * drag / copy.Mass;
+            int ticks = Math.Min(10, limit - elapsed);
+            if (rate * ticks * Step > .15 || Clearance(r, Time + elapsed * Step) - foot < speed * .25 + 1) ticks = 1;
+            double dt = ticks * Step;
+            Vec a = Earth.Gravity(r) - relative * (rate / (1 + rate * dt));
+            foreach (var motor in solids)
             {
-                double used=Math.Min(motor.Fuel,dt*motor.D.Flow);
-                double pressure=Earth.Pressure>0?air.Pressure/Earth.Pressure:0;
-                double thrust=motor.D.Vacuum+(motor.D.Sea-motor.D.Vacuum)*pressure;
-                a+=new Vec(1,0).Rotate(b.Angle+motor.N.Angle)*(thrust*used/(motor.D.Flow*dt*copy.Mass));
-                motor.Fuel-=used;copy.Mass-=used;
+                double used = Math.Min(motor.Fuel, dt * motor.D.Flow);
+                double pressure = Earth.Pressure > 0 ? air.Pressure / Earth.Pressure : 0;
+                double thrust = motor.D.Vacuum + (motor.D.Sea - motor.D.Vacuum) * pressure;
+                a += new Vec(1, 0).Rotate(b.Angle + motor.N.Angle) * (thrust * used / (motor.D.Flow * dt * copy.Mass));
+                motor.Fuel -= used; copy.Mass -= used;
             }
-            copy.R+=v*dt+a*(.5*dt*dt);
-            copy.V+=a*dt;
-            elapsed+=ticks;
-            bool hit=Clearance(copy.R,Time+elapsed*Step)<=foot;
-            if(hit || elapsed>=next || elapsed==limit)points.Add(copy.R);
-            while(next<=elapsed)next+=stride;
-            if(hit)return new(points.AsReadOnly(),true,false);
+            copy.R += v * dt + a * (.5 * dt * dt);
+            copy.V += a * dt;
+            elapsed += ticks;
+            bool hit = Clearance(copy.R, Time + elapsed * Step) <= foot;
+            if (hit || elapsed >= next || elapsed == limit) points.Add(copy.R);
+            while (next <= elapsed) next += stride;
+            if (hit) return new(points.AsReadOnly(), true, false);
         }
-        return new(points.AsReadOnly(),false,true);
+        return new(points.AsReadOnly(), false, true);
     }
 }

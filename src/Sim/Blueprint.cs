@@ -18,51 +18,51 @@ public sealed record Definition(string Id, PartKind Kind, double Dry, double Wid
     double Capacity = 0, double Sea = 0, double Vacuum = 0, double Flow = 0, double Gimbal = 0,
     double Wheel = 0, double Lift = 0, double Impulse = 0)
 {
-    public Geometry Geometry { get; init; } = new(Shape.Cylinder,Width,Width,Height);
-    public double WaterTolerance {get;init;}=9;
-    public double Stroke {get;init;}
-    public double HeatFactor {get;init;}=1;
-    public double MaxTemperature {get;init;}=880;
-    public double CanopyArea {get;init;}
-    public double OpenLimit {get;init;}
-    public double Inflation {get;init;}
-    public IReadOnlyDictionary<Resource,double> Resources {get;init;} =
-        new Dictionary<Resource,double>();
+    public Geometry Geometry { get; init; } = new(Shape.Cylinder, Width, Width, Height);
+    public double WaterTolerance { get; init; } = 9;
+    public double Stroke { get; init; }
+    public double HeatFactor { get; init; } = 1;
+    public double MaxTemperature { get; init; } = 880;
+    public double CanopyArea { get; init; }
+    public double OpenLimit { get; init; }
+    public double Inflation { get; init; }
+    public IReadOnlyDictionary<Resource, double> Resources { get; init; } =
+        new Dictionary<Resource, double>();
     public bool IsMotor => Kind is PartKind.Engine or PartKind.Solid;
     public bool IsRoot => Kind is PartKind.Pod or PartKind.Probe;
     public bool Stageable => IsMotor || Kind is PartKind.Separator or PartKind.Chute or PartKind.Fairing;
-    public Resource Propellant => Kind==PartKind.Solid ? Resource.Solid : Resource.Liquid;
-    private double legacyCapacity=Capacity;
-    public double Amount => Resources.GetValueOrDefault(Propellant,legacyCapacity);
+    public Resource Propellant => Kind == PartKind.Solid ? Resource.Solid : Resource.Liquid;
+    private double legacyCapacity = Capacity;
+    public double Amount => Resources.GetValueOrDefault(Propellant, legacyCapacity);
     [Obsolete("Use Resources or Amount")]
-    public double Capacity {get=>Amount;init=>legacyCapacity=value;}
-    private sealed record FileData(int Version,Definition[] Parts);
+    public double Capacity { get => Amount; init => legacyCapacity = value; }
+    private sealed record FileData(int Version, Definition[] Parts);
     public static IReadOnlyDictionary<string, Definition> Catalog(string json)
     {
-        if(json.TrimStart().StartsWith("[",StringComparison.Ordinal))
+        if (json.TrimStart().StartsWith("[", StringComparison.Ordinal))
             throw new JsonException("旧版零件目录不兼容，请使用 Version 2 目录。旧蓝图可直接传给 Blueprint.Parse。");
-        var file=JsonSerializer.Deserialize<FileData>(json);
-        if(file?.Version!=2 || file.Parts is not {Length:>0})throw new JsonException("Expected parts catalog Version 2");
-        var items=file.Parts;
+        var file = JsonSerializer.Deserialize<FileData>(json);
+        if (file?.Version != 2 || file.Parts is not { Length: > 0 }) throw new JsonException("Expected parts catalog Version 2");
+        var items = file.Parts;
         foreach (var p in items)
         {
-            if(p==null || p.Resources==null || string.IsNullOrWhiteSpace(p.Id))throw new JsonException("Missing part or resource data");
+            if (p == null || p.Resources == null || string.IsNullOrWhiteSpace(p.Id)) throw new JsonException("Missing part or resource data");
             double[] values = [p.Dry, p.Width, p.Height, p.Cd, p.Area, p.Tolerance, p.Amount, p.Sea, p.Vacuum, p.Flow, p.Gimbal, p.Wheel, p.Lift, p.Impulse];
             if (values.Any(v => v < 0 || !double.IsFinite(v)) || p.Dry * p.Width * p.Height <= 0 ||
                !Enum.IsDefined(p.Kind) || p.Ports is null || p.Ports.Count == 0 ||
                (p.IsMotor && (p.Flow <= 0 || p.Vacuum <= 0)) ||
                (p.Kind is PartKind.Tank or PartKind.Solid && p.Amount <= 0) ||
-               p.Geometry is not {} geo || geo.Length!=p.Height || !Enum.IsDefined(geo.Shape) ||
-               geo.Top<0 || geo.Bottom<0 || Math.Max(geo.Top,geo.Bottom)>p.Width ||
-               (p.IsMotor && (geo.Exit<=0 || geo.Exit>p.Width)) ||
-               p.Ports.Values.Any(port=>port==null || port.Size<=0 || !double.IsFinite(port.Size)) || p.Resources.Any(r=>r.Value<0 || !Enum.IsDefined(r.Key) || (r.Key==Resource.Solid && p.Kind!=PartKind.Solid) || (r.Key==Resource.Liquid && p.Kind!=PartKind.Tank)) ||
-               p.MaxTemperature<=0 || p.HeatFactor<0 || p.WaterTolerance<=0 ||
-               (p.Kind==PartKind.Chute && (p.CanopyArea<=0 || p.OpenLimit<=0 || p.Inflation<=0)) ||
-               (p.Kind==PartKind.Leg && p.Stroke<=0)) throw new JsonException(p.Id);
+               p.Geometry is not { } geo || geo.Length != p.Height || !Enum.IsDefined(geo.Shape) ||
+               geo.Top < 0 || geo.Bottom < 0 || Math.Max(geo.Top, geo.Bottom) > p.Width ||
+               (p.IsMotor && (geo.Exit <= 0 || geo.Exit > p.Width)) ||
+               p.Ports.Values.Any(port => port == null || port.Size <= 0 || !double.IsFinite(port.Size)) || p.Resources.Any(r => r.Value < 0 || !Enum.IsDefined(r.Key) || (r.Key == Resource.Solid && p.Kind != PartKind.Solid) || (r.Key == Resource.Liquid && p.Kind != PartKind.Tank)) ||
+               p.MaxTemperature <= 0 || p.HeatFactor < 0 || p.WaterTolerance <= 0 ||
+               (p.Kind == PartKind.Chute && (p.CanopyArea <= 0 || p.OpenLimit <= 0 || p.Inflation <= 0)) ||
+               (p.Kind == PartKind.Leg && p.Stroke <= 0)) throw new JsonException(p.Id);
         }
         return items.ToDictionary(p => p.Id, p => p with
         {
-            Resources=new System.Collections.ObjectModel.ReadOnlyDictionary<Resource,double>(new Dictionary<Resource,double>(p.Resources)),
+            Resources = new System.Collections.ObjectModel.ReadOnlyDictionary<Resource, double>(new Dictionary<Resource, double>(p.Resources)),
             Ports = new System.Collections.ObjectModel.ReadOnlyDictionary<string, Port>(new Dictionary<string, Port>(p.Ports))
         });
     }
@@ -105,7 +105,7 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
             double angle = Math.IEEERemainder(p.Angle + a.Angle + Math.PI - b.Angle, Math.Tau);
             bool cut = part.Kind == PartKind.Separator;
             n = new(m, part, p.Position + a.Point.Rotate(p.Angle) - b.Point.Rotate(angle), angle,
-                part.Kind==PartKind.Solid ? -m.Id : cut ? m.Id : p.Part.Kind==PartKind.Solid ? m.Id : p.Circuit, p.Depth + (cut && !b.Radial ? 1 : 0));
+                part.Kind == PartKind.Solid ? -m.Id : cut ? m.Id : p.Part.Kind == PartKind.Solid ? m.Id : p.Circuit, p.Depth + (cut && !b.Radial ? 1 : 0));
         }
         nodes.Add(m.Id, n);
         next = Math.Max(next, m.Id + 1);
@@ -154,12 +154,15 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
     }
     public int[][] Stages() => CustomStages?.Select(s => s.ToArray()).ToArray() ??
         Ordered().Where(n => n.Part.Stageable)
-        .GroupBy(n=>n.Part.Kind switch {
-            PartKind.Separator when n.Parent!=0 && n.Part.Ports[n.Mount.Plug].Radial => 4*n.Depth+2,
-            PartKind.Separator => 4*(n.Depth-1)+3,
-            PartKind.Fairing => 1, PartKind.Chute => 0, _ => 4*n.Depth+3
+        .GroupBy(n => n.Part.Kind switch
+        {
+            PartKind.Separator when n.Parent != 0 && n.Part.Ports[n.Mount.Plug].Radial => 4 * n.Depth + 2,
+            PartKind.Separator => 4 * (n.Depth - 1) + 3,
+            PartKind.Fairing => 1,
+            PartKind.Chute => 0,
+            _ => 4 * n.Depth + 3
         })
-        .OrderByDescending(g=>g.Key).Select(g=>g.Select(n=>n.Id).ToArray()).ToArray();
+        .OrderByDescending(g => g.Key).Select(g => g.Select(n => n.Id).ToArray()).ToArray();
 
     static bool Overlap(Node a, Node b)
     {
@@ -177,11 +180,11 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
         var all = Ordered().ToArray();
         if (all.Count(n => n.Parent == 0) != 1 || all.Count(n => n.Part.IsRoot) != 1 ||
             !all.Any(n => n.Parent == 0 && n.Part.IsRoot)) errors.Add("必须有且只有一个根指令舱或探测器");
-        var fuel = all.Where(n => n.Part.Kind==PartKind.Tank && n.Part.Amount > 0).Select(n => n.Circuit).ToHashSet();
+        var fuel = all.Where(n => n.Part.Kind == PartKind.Tank && n.Part.Amount > 0).Select(n => n.Circuit).ToHashSet();
         for (int i = 0; i < all.Length; i++)
         {
             var n = all[i];
-            if(n.Part.Kind==PartKind.Fairing && all.Any(child=>child.Parent==n.Id))errors.Add($"整流罩 {n.Id} 必须位于末端");
+            if (n.Part.Kind == PartKind.Fairing && all.Any(child => child.Parent == n.Id)) errors.Add($"整流罩 {n.Id} 必须位于末端");
             if (n.Part.Kind == PartKind.Engine && !fuel.Contains(n.Circuit)) errors.Add($"发动机 {n.Id} 没有燃料来源");
             for (int j = 0; j < i; j++) if (Overlap(n, all[j])) errors.Add($"零件重叠 {n.Id}/{all[j].Id}");
         }
@@ -256,7 +259,7 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
             int parent = 0;
             foreach (var item in stack.EnumerateArray())
             {
-                if(item.GetString()=="fins"){b.Symmetry(parent,"fin",2);continue;}
+                if (item.GetString() == "fins") { b.Symmetry(parent, "fin", 2); continue; }
                 parent = b.Add(item.GetString() switch { "upper" => "vac", "booster" => "sea", "coupler" => "joint", "fins" => "fin", var k => k! }, parent, "bottom");
             }
             return b;
