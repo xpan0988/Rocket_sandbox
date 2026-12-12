@@ -7,8 +7,8 @@ public enum PartKind { Pod, Tank, Engine, Separator, Fins, Nose }
 
 public readonly record struct Vec(double X, double Y)
 {
-    public double Cross(Vec b) => X*b.Y-Y*b.X;
-    public Vec Rotate(double angle) => this*Math.Cos(angle)+Tangent*Math.Sin(angle);
+    public double Cross(Vec b) => X * b.Y - Y * b.X;
+    public Vec Rotate(double angle) => this * Math.Cos(angle) + Tangent * Math.Sin(angle);
     [System.Text.Json.Serialization.JsonIgnore]
     public double Length => Math.Sqrt(Dot(this));
     public double Dot(Vec b) => X * b.X + Y * b.Y;
@@ -24,12 +24,12 @@ public readonly record struct Vec(double X, double Y)
 public readonly record struct Air(double Density, double Pressure, double Temperature, Vec Wind);
 
 public sealed record Planet(double Radius, double SurfaceGravity, double AtmosphereHeight,
-    double ScaleHeight, double Density, double Pressure, double Temperature,double Rotation=.00025,int Seed=7,double Terrain=0,double Sound=340)
+    double ScaleHeight, double Density, double Pressure, double Temperature, double Rotation = .00025, int Seed = 7, double Terrain = 0, double Sound = 340)
 {
     public double Mu => SurfaceGravity * Radius * Radius;
 
-    public Vec Surface(Vec r)=>r.Tangent*Rotation;
-    public Vec Gravity(Vec r)=>r*(-Mu/(r.Dot(r)*r.Length));
+    public Vec Surface(Vec r) => r.Tangent * Rotation;
+    public Vec Gravity(Vec r) => r * (-Mu / (r.Dot(r) * r.Length));
     public Air Atmosphere(Vec position, double time)
     {
         double height = Math.Max(0, position.Length - Radius);

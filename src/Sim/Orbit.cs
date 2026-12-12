@@ -4,8 +4,8 @@ namespace Sim;
 public sealed record Orbit(double Periapsis, double? Apoapsis, double Eccentricity,
     double? Period, Vec PeriapsisPosition, Vec? ApoapsisPosition)
 {
-    public double? ToPeriapsis {get;init;}
-    public double? ToApoapsis {get;init;}
+    public double? ToPeriapsis { get; init; }
+    public double? ToApoapsis { get; init; }
     public static Orbit Measure(Planet body, Vec r, Vec v)
     {
         double radius = r.Length;
@@ -17,25 +17,25 @@ public sealed record Orbit(double Periapsis, double? Apoapsis, double Eccentrici
         double inverseA = 2 / radius - v.Dot(v) / body.Mu;
         if (inverseA <= 0)
         {
-            double? until=null;
-            if(r.Dot(v)<=0 && inverseA<0 && e>1)
+            double? until = null;
+            if (r.Dot(v) <= 0 && inverseA < 0 && e > 1)
             {
-                double length=-1/inverseA;
-                double anomalyH=Math.Asinh(r.Dot(v)/(e*Math.Sqrt(body.Mu*length)));
-                until=(anomalyH-e*Math.Sinh(anomalyH))*Math.Sqrt(length*length*length/body.Mu);
+                double length = -1 / inverseA;
+                double anomalyH = Math.Asinh(r.Dot(v) / (e * Math.Sqrt(body.Mu * length)));
+                until = (anomalyH - e * Math.Sinh(anomalyH)) * Math.Sqrt(length * length * length / body.Mu);
             }
-            return new(near - body.Radius, null, e, null, axis * near, null){ToPeriapsis=until};
+            return new(near - body.Radius, null, e, null, axis * near, null) { ToPeriapsis = until };
         }
 
         double a = 1 / inverseA;
         double far = 2 * a - near;
-        double period=Math.Tau*Math.Sqrt(a*a*a/body.Mu);
-        double anomaly=e<1e-12?0:Math.Atan2(r.Dot(v)/Math.Sqrt(body.Mu*a),1-radius/a);
-        double elapsed=(anomaly-e*Math.Sin(anomaly))*period/Math.Tau;
-        return new(near-body.Radius,far-body.Radius,e,period,axis*near,axis*-far)
+        double period = Math.Tau * Math.Sqrt(a * a * a / body.Mu);
+        double anomaly = e < 1e-12 ? 0 : Math.Atan2(r.Dot(v) / Math.Sqrt(body.Mu * a), 1 - radius / a);
+        double elapsed = (anomaly - e * Math.Sin(anomaly)) * period / Math.Tau;
+        return new(near - body.Radius, far - body.Radius, e, period, axis * near, axis * -far)
         {
-            ToPeriapsis=(period-elapsed)%period,
-            ToApoapsis=(1.5*period-elapsed)%period
+            ToPeriapsis = (period - elapsed) % period,
+            ToApoapsis = (1.5 * period - elapsed) % period
         };
     }
 
