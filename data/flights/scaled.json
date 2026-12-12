@@ -2,7 +2,7 @@
   "Version": 1,
   "World": "scaled",
   "Blueprint": {
-    "Version": 1,
+    "Version": 2,
     "Nodes": [
       {
         "Id": 1,
@@ -35,7 +35,7 @@
       {
         "Id": 5,
         "Type": "tank",
-        "Parent": 4,
+        "Parent": 8,
         "Socket": "bottom",
         "Plug": "top"
       },
@@ -50,6 +50,13 @@
         "Id": 7,
         "Type": "sea",
         "Parent": 6,
+        "Socket": "bottom",
+        "Plug": "top"
+      },
+      {
+        "Id": 8,
+        "Type": "skirt",
+        "Parent": 4,
         "Socket": "bottom",
         "Plug": "top"
       }
