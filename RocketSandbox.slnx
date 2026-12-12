@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/game/">
+    <Project Path="game/RocketSandbox.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Sim.Demo/Sim.Demo.csproj" />
+    <Project Path="src/Sim.Tests/Sim.Tests.csproj" />
+    <Project Path="src/Sim/Sim.csproj" />
+  </Folder>
+</Solution>
