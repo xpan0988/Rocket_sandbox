@@ -30,6 +30,20 @@
 | 数值精度方案 | 模拟用 `double`，渲染以相机为原点换算为 `float`，使用标准版 Godot |
 | 编辑器交互 | 按触屏也能用的方式设计（大按钮、拖拽为主），为未来移动平台留余地 |
 | V1 天气 | 仅视觉，不影响物理；预留 `atmosphere()` 接口中的风速字段 |
+| 渲染器（0.5） | 从 GL Compatibility 换到 Forward+。比较见下表。Compatibility 没有 2D HDR，泛光只能在 LDR 上做；Mobile 和 Forward+ 都支持 2D HDR、画布泛光、AgX 色调映射、CanvasItem 着色器、2D 灯光和法线贴图，在本机实测画面一致。选 Forward+ 是因为首发平台是桌面，Forward+ 的 HDR 缓冲精度更高、泛光更干净；Mobile 留给将来的移动平台（`rendering_method.mobile` 已设为 mobile）。Windows 默认 Vulkan，也可用 `--rendering-driver d3d12`；macOS 走 Metal。代价：需要支持 Vulkan 1.0 / D3D12 / Metal 的显卡，老集显无法运行 |
+| 视觉规范 | 见 `visual.md`：单一太阳、2D HDR、按高度分层、一组天气参数、每项效果的性能预算 |
+| 发射时刻（视觉） | 内核每次飞行都从 t=0、太阳正对发射场开始，发射场永远是正午。表现层按天气预设把太阳方向旋转一个常数相位，之后仍随时间和自转连续变化。内核提供起始时刻或太阳相位后删除 |
+
+### 渲染器比较（0.5，Godot 4.8）
+
+| 项目 | Compatibility | Mobile | Forward+ |
+|---|---|---|---|
+| 2D HDR（`hdr_2d`） | 不支持 | 支持（本机实测） | 支持（本机实测） |
+| 画布泛光 + 色调映射 | 泛光仅 LDR | 支持 | 支持，HDR 缓冲精度更高 |
+| CanvasItem 着色器、全局着色器参数 | 支持 | 支持 | 支持 |
+| 2D 灯光 + 法线（含 `DrawSetTransform` 旋转） | 支持 | 支持（实测） | 支持（实测） |
+| Windows | OpenGL 3.3 | Vulkan / D3D12 | Vulkan / D3D12（均实测启动） |
+| macOS | OpenGL（已弃用） | Metal | Metal（未实测） |
 
 ## 推迟（有明确的决定时点）
 
