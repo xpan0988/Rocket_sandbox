@@ -178,6 +178,7 @@ public sealed class Blueprint(IReadOnlyDictionary<string, Definition> catalog)
         for (int i = 0; i < all.Length; i++)
         {
             var n = all[i];
+            if(n.Part.Kind==PartKind.Fairing && all.Any(child=>child.Parent==n.Id))errors.Add($"整流罩 {n.Id} 必须位于末端");
             if (n.Part.Kind == PartKind.Engine && !fuel.Contains(n.Circuit)) errors.Add($"发动机 {n.Id} 没有燃料来源");
             for (int j = 0; j < i; j++) if (Overlap(n, all[j])) errors.Add($"零件重叠 {n.Id}/{all[j].Id}");
         }

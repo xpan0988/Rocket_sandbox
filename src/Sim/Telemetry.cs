@@ -3,7 +3,11 @@ namespace Sim;
 public sealed record EngineState(int Id, double Throttle, double Thrust, bool Ignited, double Gimbal);
 public sealed record PartState(int Id, string Type, Vec Position, double Angle, double Fuel, bool Exists)
 {
-    public bool HasFuel => Fuel > 0;
+    public int FairingHalf {get;init;}
+    public IReadOnlyDictionary<Resource,double> Resources {get;init;}=new Dictionary<Resource,double>{{Resource.Liquid,Fuel}};
+    [Obsolete("Use Resources")]
+    public double Fuel {get=>Resources.GetValueOrDefault(Resource.Liquid)+Resources.GetValueOrDefault(Resource.Solid);init=>Resources=new Dictionary<Resource,double>{{Resource.Liquid,value}};}
+    public bool HasFuel => Resources.GetValueOrDefault(Resource.Liquid)>0 || Resources.GetValueOrDefault(Resource.Solid)>0;
     public bool Destroyed => !Exists;
 }
 public sealed record VesselState(int Id, Precision Precision, Vec Position, Vec Velocity, Vec Acceleration,
@@ -29,7 +33,14 @@ public sealed partial class Simulation
     }
     public WorldState State => new(Time, Warp, Focus, new(1, 0), Earth, CanWarp,
         Array.AsReadOnly(fleet.Select(SnapshotOf).ToArray()), Array.AsReadOnly(destroyed.ToArray()));
-    PartState PartOf(Craft b, Piece p, bool exists = true) => new(p.N.Id, p.D.Id, b.R + b.Arm(p), b.Angle + p.N.Angle, p.Fuel, exists);
+    PartState PartOf(Craft b, Piece p, bool exists = true)
+    {
+        var amounts=new Dictionary<Resource,double>(p.D.Resources);
+        if(p.D.Amount>0) amounts[p.D.Propellant]=p.Fuel;
+        return new(p.N.Id,p.D.Id,b.R+b.Arm(p),b.Angle+p.N.Angle,p.Fuel,exists){
+            FairingHalf=p.Half,Resources=new System.Collections.ObjectModel.ReadOnlyDictionary<Resource,double>(amounts)
+        };
+    }
     VesselState SnapshotOf(Craft b)
     {
         var air = Earth.Atmosphere(b.R, Time);
@@ -39,8 +50,8 @@ public sealed partial class Simulation
             Clearance(b.R, Time), v.Dot(up), v.Dot(up.Tangent), air, q, air.Density > 0 ? speed / Earth.Sound : 0, q * speed,
             Orbit.Measure(Earth, b.R, b.V), b.Throttle, b.Pitch, b.Sas, b.Stage,
             Array.AsReadOnly(b.Parts.Select(p => PartOf(b, p)).ToArray()),
-            Array.AsReadOnly(b.Parts.Where(p => p.D.Kind == PartKind.Engine).Select(p =>
-                new EngineState(p.N.Id, p.Enabled ? b.Throttle : 0, p.Thrust, p.Thrust > 0, p.Gimbal)).ToArray()));
+            Array.AsReadOnly(b.Parts.Where(p => p.D.IsMotor).Select(p =>
+                new EngineState(p.N.Id, p.Thrust>0?p.Setting(b.Throttle):0, p.Thrust, p.Thrust > 0, p.Gimbal)).ToArray()));
     }
     partial void Observe(Craft b)
     {
@@ -64,10 +75,10 @@ public sealed partial class Simulation
         if (q == 0) b.Peak = 0;
         foreach (var p in b.Parts)
         {
-            if (p.D.Kind != PartKind.Engine) continue;
+            if (!p.D.IsMotor) continue;
             bool lit = p.Thrust > 0;
             if (lit && !p.Lit) Emit(EventKind.Ignition, b, p.N.Id);
-            if (lit && !b.Parts.Any(t => t.N.Circuit == p.N.Circuit && t.Fuel > 0))
+            if (lit && (p.Solid?p.Fuel<=0:!b.Parts.Any(t => !t.Solid && t.N.Circuit == p.N.Circuit && t.Fuel > 0)))
             {
                 Emit(EventKind.FuelDepleted, b, p.N.Id);
                 Emit(EventKind.Shutdown, b, p.N.Id);

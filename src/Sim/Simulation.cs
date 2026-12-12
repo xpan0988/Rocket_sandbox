@@ -2,9 +2,9 @@ namespace Sim;
 
 public readonly record struct Initial(Vec Position, Vec Velocity, double Angle = 0, double Spin = 0);
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ActionKind>))]
-public enum ActionKind { Throttle, Pitch, Sas, Stage, Warp, Focus }
+public enum ActionKind { Throttle, Pitch, Sas, Stage, Warp, Focus, Jettison }
 public readonly record struct Command(ActionKind Kind, double Value = 0);
-public enum EventKind { Ignition, Shutdown, FuelDepleted, MaxQ, Supersonic, Subsonic, EnterAir, ExitAir, Destroyed, Split, Landing, Liftoff, Stage, Focus, Rejected }
+public enum EventKind { Ignition, Shutdown, FuelDepleted, MaxQ, Supersonic, Subsonic, EnterAir, ExitAir, Destroyed, Split, Landing, Liftoff, Stage, Focus, Rejected, FairingReleased }
 public readonly record struct Signal(double Time, EventKind Kind, int CraftId, int PartId = 0, double Value = 0);
 
 public sealed partial class Simulation
@@ -77,12 +77,15 @@ public sealed partial class Simulation
                 case ActionKind.Pitch: b.Pitch = cmd.Value; break;
                 case ActionKind.Sas: b.Sas = cmd.Value != 0; b.Hold = b.Angle; break;
                 case ActionKind.Warp: Warp = (int)cmd.Value; break;
+                case ActionKind.Jettison: Jettison(b,(int)cmd.Value); break;
                 case ActionKind.Stage:
                     if (b.Stage >= stages.Length) { Emit(EventKind.Rejected, b); break; }
                     var group = stages[b.Stage++];
                     Detach(b, group);
+                    foreach(int id in group)
+                        if(b.Parts.Any(p=>p.N.Id==id && p.D.Kind==PartKind.Fairing))Jettison(b,id);
                     foreach (var p in b.Parts)
-                        if (group.Contains(p.N.Id) && p.D.Kind == PartKind.Engine) p.Enabled = true;
+                        if (group.Contains(p.N.Id) && p.D.IsMotor) p.Enabled = true;
                     Emit(EventKind.Stage, b); break;
             }
         }

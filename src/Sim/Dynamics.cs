@@ -6,6 +6,9 @@ internal sealed class Piece(Node n)
     internal Definition D => N.Part;
     internal double Fuel = n.Part.Amount, Thrust, Gimbal;
     internal bool Enabled, Lit;
+    internal int Half;
+    internal bool Solid => D.Kind==PartKind.Solid;
+    internal double Setting(double throttle)=>Enabled?(Solid?1:throttle):0;
     internal double Mass => D.Dry + Fuel;
     internal Piece Copy() => (Piece)MemberwiseClone();
 }
@@ -35,7 +38,7 @@ internal sealed class Craft(int id, List<Piece> parts)
     }
     internal Vec Arm(Piece p) => (p.N.Position - Center).Rotate(Angle);
     internal double Extent => Parts.Max(p => (p.N.Position - Center).Length + p.D.Height + p.D.Width);
-    internal bool Powered => Throttle > 0 && Parts.Any(p => p.Enabled && Parts.Any(t => t.N.Circuit == p.N.Circuit && t.Fuel > 0));
+    internal bool Powered => Parts.Any(p => p.Setting(Throttle)>0 && (p.Solid?p.Fuel>0:Parts.Any(t => !t.Solid && t.N.Circuit == p.N.Circuit && t.Fuel > 0)));
 
     // Tanks in a circuit drain proportionally. Competing engines share the last partial tick.
     internal void Burn(double dt, double pressure)
@@ -43,6 +46,7 @@ internal sealed class Craft(int id, List<Piece> parts)
         Supply.Clear(); Demand.Clear();
         foreach (var p in Parts)
         {
+            if(p.Solid)continue;
             int c = p.N.Circuit;
             if (p.Fuel > 0) Supply[c] = Supply.GetValueOrDefault(c) + p.Fuel;
             if (p.Enabled) Demand[c] = Demand.GetValueOrDefault(c) + p.D.Flow * dt * Throttle;
@@ -50,13 +54,13 @@ internal sealed class Craft(int id, List<Piece> parts)
         foreach (var p in Parts)
         {
             int c = p.N.Circuit;
-            double available = Supply.GetValueOrDefault(c), wanted = Demand.GetValueOrDefault(c);
+            double available = p.Solid?p.Fuel:Supply.GetValueOrDefault(c), wanted = p.Solid?p.Setting(Throttle)*dt*p.D.Flow:Demand.GetValueOrDefault(c);
             if (p.Fuel > 0)
             {
                 p.Fuel *= Math.Max(0, 1 - wanted / available);
                 if (p.Fuel <= p.D.Amount * 1e-12) p.Fuel = 0;
             }
-            double fraction = p.Enabled && wanted > 0 ? Throttle * Math.Min(1, available / wanted) : 0;
+            double fraction = wanted > 0 ? p.Setting(Throttle) * Math.Min(1, available / wanted) : 0;
             p.Thrust = fraction * (p.D.Vacuum + (p.D.Sea - p.D.Vacuum) * pressure);
         }
     }
