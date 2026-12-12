@@ -8,6 +8,7 @@ namespace RocketSandbox;
 public partial class Main : Node
 {
     public static Main Instance { get; private set; } = null!;
+    Workshop? workshop;
     Flight? flight;
 
     public override void _Ready()
@@ -28,18 +29,18 @@ public partial class Main : Node
             GD.PushError(e.ToString());
             return;
         }
-        // The workshop arrives in a later step; fly the scaled example directly.
-        CallDeferred(nameof(LaunchExample));
+        workshop = new Workshop { Theme = theme };
+        AddChild(workshop);
         GD.Print($"Rocket Sandbox {ProjectSettings.GetSetting("application/config/version")} · Godot {Engine.GetVersionInfo()["string"]} · data {GameData.Source}");
     }
 
-    void LaunchExample() => Launch(Blueprint.Parse(GameData.Examples[1].Json, GameData.Catalog), "scaled");
-
+    public Workshop Workshop => workshop!;
     public Flight? CurrentFlight => flight;
 
     public Flight Launch(Blueprint blueprint, string world, Initial? start = null)
     {
         flight?.QueueFree();
+        if (workshop != null) { workshop.Visible = false; workshop.ProcessMode = ProcessModeEnum.Disabled; }
         // Parse a copy so later edits never alias the running flight's design data.
         var copy = Blueprint.Parse(blueprint.ToJson(), GameData.Catalog);
         flight = new Flight(copy, world, GameData.Worlds[world], start);
@@ -53,7 +54,12 @@ public partial class Main : Node
         Launch(flight.Design, flight.WorldId);
     }
 
-    public void ToWorkshop() => Relaunch();
+    public void ToWorkshop()
+    {
+        flight?.QueueFree();
+        flight = null;
+        if (workshop != null) { workshop.Visible = true; workshop.ProcessMode = ProcessModeEnum.Inherit; workshop.Refresh(); }
+    }
 
     public override void _UnhandledInput(InputEvent e)
     {
