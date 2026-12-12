@@ -7,6 +7,9 @@ internal sealed class Piece(Node n)
     internal double Fuel = n.Part.Amount, Thrust, Gimbal;
     internal bool Enabled, Lit;
     internal double Exposure=1,Temperature=288,Heating;
+    internal Canopy Canopy;
+    internal double OpenTime;
+    internal double ChuteArea=>D.CanopyArea*(Canopy==Canopy.Open?1:Canopy==Canopy.Reefed?.25:0);
     internal double Compression;
     internal int Half;
     internal bool Solid => D.Kind==PartKind.Solid;
@@ -52,7 +55,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             if(p.Solid)continue;
             int c = p.N.Circuit;
             if (p.Fuel > 0) Supply[c] = Supply.GetValueOrDefault(c) + p.Fuel;
-            if (p.Enabled) Demand[c] = Demand.GetValueOrDefault(c) + p.D.Flow * dt * Throttle;
+            if (p.Enabled && p.D.IsMotor) Demand[c] = Demand.GetValueOrDefault(c) + p.D.Flow * dt * Throttle;
         }
         foreach (var p in Parts)
         {
@@ -63,7 +66,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
                 p.Fuel *= Math.Max(0, 1 - wanted / available);
                 if (p.Fuel <= p.D.Amount * 1e-12) p.Fuel = 0;
             }
-            double fraction = wanted > 0 ? p.Setting(Throttle) * Math.Min(1, available / wanted) : 0;
+            double fraction = p.D.IsMotor && wanted > 0 ? p.Setting(Throttle) * Math.Min(1, available / wanted) : 0;
             p.Thrust = fraction * (p.D.Vacuum + (p.D.Sea - p.D.Vacuum) * pressure);
         }
     }
@@ -104,7 +107,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
                 double mach = speed / earth.Sound;
                 p.Heating=.5*air.Density*speed*speed*speed*p.Exposure;
                 double drag = p.Exposure * p.D.Area * p.D.Cd * (1 + .65 * Math.Exp(-32 * (mach - 1.05) * (mach - 1.05)));
-                f -= velocity * (.5 * air.Density * speed * drag);
+                f -= velocity * (.5 * air.Density * speed * (drag+p.ChuteArea));
                 if (!background && p.D.Lift > 0)
                     f -= axis.Tangent * (.5 * air.Density * speed * p.D.Lift * velocity.Dot(axis.Tangent));
             }

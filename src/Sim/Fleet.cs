@@ -99,7 +99,11 @@ public sealed partial class Simulation
                     b.Angle = Math.IEEERemainder(b.Angle + b.Spin * dt, Math.Tau);
                     foreach (var p in b.Parts) p.Heating=p.Thrust = p.Gimbal = 0;
                 }
-                else b.Integrate(Earth, Time - dt, dt, b.Id != Focus);
+                else
+                {
+                    UpdateCanopies(b,dt);
+                    b.Integrate(Earth, Time - dt, dt, b.Id != Focus);
+                }
                 if (grounded && !b.Grounded) Emit(EventKind.Liftoff, b);
                 Observe(b);
                 if(Thermal(b,dt))continue;

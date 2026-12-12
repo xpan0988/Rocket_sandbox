@@ -1,11 +1,13 @@
 namespace Sim;
 
+public enum Canopy { Packed, Reefed, Open, Failed }
 public sealed record EngineState(int Id, double Throttle, double Thrust, bool Ignited, double Gimbal);
 public sealed record PartState(int Id, string Type, Vec Position, double Angle, double Fuel, bool Exists)
 {
     public double Temperature {get;init;}
     public double Exposure {get;init;}
     public double Heating {get;init;}
+    public Canopy Canopy {get;init;}
     public double Compression {get;init;}
     public int FairingHalf {get;init;}
     public IReadOnlyDictionary<Resource,double> Resources {get;init;}=new Dictionary<Resource,double>{{Resource.Liquid,Fuel}};
@@ -46,7 +48,7 @@ public sealed partial class Simulation
         var amounts=new Dictionary<Resource,double>(p.D.Resources);
         if(p.D.Amount>0) amounts[p.D.Propellant]=p.Fuel;
         return new(p.N.Id,p.D.Id,b.R+b.Arm(p),b.Angle+p.N.Angle,p.Fuel,exists){
-            Compression=p.Compression,Temperature=p.Temperature,Exposure=p.Exposure,Heating=p.Heating,FairingHalf=p.Half,Resources=new System.Collections.ObjectModel.ReadOnlyDictionary<Resource,double>(amounts)
+            Canopy=p.Canopy,Compression=p.Compression,Temperature=p.Temperature,Exposure=p.Exposure,Heating=p.Heating,FairingHalf=p.Half,Resources=new System.Collections.ObjectModel.ReadOnlyDictionary<Resource,double>(amounts)
         };
     }
     VesselState SnapshotOf(Craft b)

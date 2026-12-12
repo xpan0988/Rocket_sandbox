@@ -9,6 +9,28 @@ public class RecoveryTests
         b.Symmetry(2,"strut",2);
         return new Simulation(World,b,new(new(500005,0),new(-speed,0),angle));
     }
+    [Theory][InlineData(false)][InlineData(true)]
+    public void CanopyLanding(bool highPressure)
+    {
+        var b=new Blueprint(Fixture.Catalog());b.Add("pod");
+        int chute=b.Add("silk",1,"top","bottom");
+        var sim=new Simulation(World,b,new(new(500120,0),new(highPressure?-250:-30,0)));
+        sim.Submit(highPressure?new(ActionKind.Deploy,chute):new(ActionKind.Stage));
+        var first=sim.Tick();
+        var p=sim.State.Vessels.Single().Parts.Single(p=>p.Id==chute);
+        if(highPressure)
+        {
+            Assert.Equal(Canopy.Failed,p.Canopy);
+            Assert.Contains(first,e=>e.Kind==EventKind.ChuteFailed);
+            return;
+        }
+        Assert.Equal(Canopy.Reefed,p.Canopy);
+        Assert.Contains(sim.Advance(3).Events,e=>e.Kind==EventKind.Opened);
+        Assert.InRange(sim.State.Vessels[0].Vertical,-6,0);
+        var result=sim.Advance(30);
+        Assert.True(result.State.Vessels.Single().Landed);
+        Assert.Empty(result.State.Destroyed);
+    }
     [Fact] public void LegsCushion()
     {
         var sim=Drop(7);

@@ -56,6 +56,33 @@ internal sealed partial class Craft
 
 public sealed partial class Simulation
 {
+    void UpdateCanopies(Craft b,double dt)
+    {
+        foreach(var p in b.Parts)
+        {
+            if(!p.Enabled || p.D.Kind!=PartKind.Chute || p.Canopy==Canopy.Failed)continue;
+            var air=Earth.Atmosphere(b.R,Time);
+            if(air.Density<=0)continue;
+            var velocity=b.V-Earth.Surface(b.R)-air.Wind;
+            double q=.5*air.Density*velocity.Dot(velocity);
+            if(q>p.D.OpenLimit)
+            {
+                p.Canopy=Canopy.Failed;
+                Emit(EventKind.ChuteFailed,b,p.N.Id,q);
+            }
+            else if(p.Canopy==Canopy.Packed)
+            {
+                p.Canopy=Canopy.Reefed;
+                Emit(EventKind.Reefed,b,p.N.Id);
+            }
+            else if(p.Canopy==Canopy.Reefed && (p.OpenTime+=dt)>=p.D.Inflation)
+            {
+                p.Canopy=Canopy.Open;
+                Emit(EventKind.Opened,b,p.N.Id);
+            }
+        }
+    }
+
     void Destroy(Craft b,List<Piece> lost)
     {
         foreach(var p in lost)
