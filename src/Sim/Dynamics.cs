@@ -7,6 +7,7 @@ internal sealed class Piece(Node n)
     internal double Fuel = n.Part.Amount, Thrust, Gimbal;
     internal bool Enabled, Lit;
     internal double Exposure=1,Temperature=288,Heating;
+    internal double Compression;
     internal int Half;
     internal bool Solid => D.Kind==PartKind.Solid;
     internal double Setting(double throttle)=>Enabled?(Solid?1:throttle):0;
@@ -20,7 +21,8 @@ internal sealed partial class Craft(int id, List<Piece> parts)
     internal List<Piece> Parts = parts;
     internal Vec R, V, A, Center;
     internal double Mass, Inertia, Angle, Spin, Throttle, Pitch, Hold;
-    internal bool Sas, Grounded;
+    internal bool Sas, Grounded,Splashed;
+    internal double Rest;
     internal int Stage;
     internal double Peak = 0, LastMach = 0;
     internal bool InAir;
@@ -118,6 +120,7 @@ internal sealed partial class Craft(int id, List<Piece> parts)
             A = R * (-earth.Rotation * earth.Rotation);
             return;
         }
+        if(Grounded){Rest=0;Splashed=false;foreach(var p in Parts)p.Compression=0;}
         Grounded = false;
         // Kick-drift-kick for gravity. Evaluate nonconservative loads once per tick.
         R += V * dt + A * (.5 * dt * dt);

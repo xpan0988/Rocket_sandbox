@@ -42,7 +42,7 @@ public sealed partial class Simulation
         {
             copy.Integrate(Earth, Time + (i - 1) * Step, Step);
             bool hit = copy.R.Length - Earth.Radius <= Earth.Terrain + copy.Extent &&
-                copy.Parts.Any(p => Gap(copy, p, Time + i * Step, out _) <= 0);
+                copy.Parts.Any(p => Enumerable.Range(0,4).Any(k=>Clearance(copy.R+Corner(copy,p,k),Time+i*Step)<=0));
             if (hit || i % stride == 0 || i == limit) points.Add(copy.R);
             if (hit) return new(points.AsReadOnly(), true, false);
         }

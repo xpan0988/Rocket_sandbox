@@ -579,17 +579,17 @@
       "Kind": "Leg",
       "Dry": 25,
       "Width": 0.65,
-      "Height": 3.5,
+      "Height": 4.5,
       "Cd": 0.32,
       "Area": 0.325,
       "Tolerance": 14,
       "Stroke": 0.45,
-      "Geometry": {"Shape":"Truss","Top":0.65,"Bottom":0.65,"Length":3.5,"Exit":0},
+      "Geometry": {"Shape":"Truss","Top":0.65,"Bottom":0.65,"Length":4.5,"Exit":0},
       "MaxTemperature": 880,
       "WaterTolerance": 10,
       "Ports": {
-        "left": {"Point":{"X":1.3,"Y":-0.325},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
-        "right": {"Point":{"X":1.3,"Y":0.325},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+        "left": {"Point":{"X":1.5,"Y":-0.325},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":1.5,"Y":0.325},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
       }
     },
     {
