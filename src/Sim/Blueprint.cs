@@ -159,24 +159,37 @@ public sealed class Blueprint(IReadOnlyDictionary<string,Definition> catalog)
             double m=n.Part.Dry+n.Part.Capacity,a=n.Part.Cd*n.Part.Area+n.Part.Lift;
             mass+=m;center+=n.Position*m;area+=a;pressure+=n.Position*a;
         }
+        if(!double.IsFinite(gravity) || gravity<=0)throw new ArgumentOutOfRangeException(nameof(gravity));
         var live=all.ToList();
-        HashSet<int> spent=[];
+        var fuel=all.GroupBy(n=>n.Circuit).ToDictionary(g=>g.Key,g=>g.Sum(n=>n.Part.Capacity));
         List<DeltaV> dv=[];
         foreach(var group in Stages())
         {
-            var engines=group.Select(id=>nodes[id]).Where(n=>n.Part.Kind==PartKind.Engine).ToArray();
             foreach(var id in group.Where(id=>nodes[id].Part.Kind==PartKind.Separator))
             {
                 var cut=Branch(id);
                 live.RemoveAll(n=>cut.Contains(n.Id));
             }
-            double initial=live.Sum(n=>n.Part.Dry+(spent.Contains(n.Circuit)?0:n.Part.Capacity));
-            double sea=engines.Sum(n=>n.Part.Sea),vac=engines.Sum(n=>n.Part.Vacuum),flow=engines.Sum(n=>n.Part.Flow);
-            if(dv.Count==0 && initial>0)twr=sea/(initial*gravity);
-            foreach(var e in engines)spent.Add(e.Circuit);
-            double final=live.Sum(n=>n.Part.Dry+(spent.Contains(n.Circuit)?0:n.Part.Capacity));
-            double k=flow>0 && final>0?Math.Log(initial/final)/flow:0;
-            dv.Add(new(sea*k,vac*k));
+            double initial=live.Sum(n=>n.Part.Dry)+live.Select(n=>n.Circuit).Distinct().Sum(c=>fuel[c]);
+            var engines=live.Where(n=>n.Part.Kind==PartKind.Engine && group.Contains(n.Id) && fuel[n.Circuit]>0).ToArray();
+            if(dv.Count==0 && initial>0)twr=engines.Sum(n=>n.Part.Sea*Math.Cos(n.Angle))/(initial*gravity);
+            // Integrate ideal delta-v piecewise as parallel circuits run dry at different times.
+            var ends=engines.GroupBy(n=>n.Circuit).Select(g=>new {
+                Circuit=g.Key, End=fuel[g.Key]/g.Sum(n=>n.Part.Flow),
+                Sea=g.Sum(n=>n.Part.Sea),Vac=g.Sum(n=>n.Part.Vacuum),Flow=g.Sum(n=>n.Part.Flow)
+            }).OrderBy(item=>item.End).ToArray();
+            double sea=ends.Sum(g=>g.Sea),vac=ends.Sum(g=>g.Vac),flow=ends.Sum(g=>g.Flow);
+            double elapsed=0,dSea=0,dVac=0;
+            foreach(var groupEnd in ends)
+            {
+                double final=initial-(groupEnd.End-elapsed)*flow;
+                double k=Math.Log(initial/final)/flow;
+                dSea+=sea*k;dVac+=vac*k;
+                elapsed=groupEnd.End;initial=final;
+                fuel[groupEnd.Circuit]=0;
+                sea-=groupEnd.Sea;vac-=groupEnd.Vac;flow-=groupEnd.Flow;
+            }
+            dv.Add(new(dSea,dVac));
         }
         return new(mass,twr,mass>0?center/mass:default,area>0?pressure/area:default,dv);
     }

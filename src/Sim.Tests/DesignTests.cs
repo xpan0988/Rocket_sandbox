@@ -12,6 +12,20 @@ internal static class Fixture
 }
 public class DesignTests
 {
+    [Fact] public void ParallelCircuitsHaveIndependentBurnTimes()
+    {
+        var b=Fixture.Simple();
+        int joint=b.Add("side",2,"right","left");
+        int tank=b.Add("long",joint,"right","left");
+        int engine=b.Add("vac",tank,"bottom");
+        b.CustomStages=[[3,engine],[joint]];
+        Assert.Empty(b.Validate());
+        var stats=b.Stats(10);
+        double middle=stats.Mass-15*140;
+        double expected=475000d/140*Math.Log(stats.Mass/middle)+125000d/40*Math.Log(middle/(middle-4400));
+        Assert.Equal(expected,stats.Stages[0].Sea,7);
+        Assert.Equal(0,stats.Stages[1].Vacuum);
+    }
     [Fact] public void Tree()
     {
         var b=Fixture.Simple();
