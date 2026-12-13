@@ -427,10 +427,11 @@ public static class PartArt
         var top = new Vector2((float)(h * 0.75), (float)(-r * 0.6) * o);
         var foot = new Vector2((float)(-h + 0.15 + c), (float)(r * 0.55) * o);
         var mid = top.Lerp(foot, 0.55f);
-        Tube(top, mid, r * 0.16, new Color(0.3f, 0.31f, 0.33f), Mat.Metal);
-        Tube(mid, foot, r * 0.09, new Color(0.8f, 0.82f, 0.84f), Mat.Metal);
+        // Sized to read as a leg at flight zoom, not as a hairline: cylinder ~0.2 m, piston ~0.12 m.
+        Tube(top, mid, r * 0.3, new Color(0.3f, 0.31f, 0.33f), Mat.Metal);
+        Tube(mid, foot, r * 0.18, new Color(0.8f, 0.82f, 0.84f), Mat.Metal);
         // Side brace back to the body.
-        Tube(new Vector2((float)(-h * 0.1), (float)(-r) * o), mid, r * 0.07, Steel);
+        Tube(new Vector2((float)(-h * 0.1), (float)(-r) * o), mid, r * 0.13, Steel);
         // Hinge and foot pad.
         Flat(Gfx.Circle(top, (float)(r * 0.18), 10), Black, Mat.Metal);
         var pad = new[] { foot + new Vector2(0.02f, -0.3f * (float)r), foot + new Vector2(0.02f, 0.3f * (float)r), foot + new Vector2(-0.14f, 0.38f * (float)r), foot + new Vector2(-0.14f, -0.38f * (float)r) };

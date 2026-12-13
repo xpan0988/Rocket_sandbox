@@ -340,43 +340,55 @@ public partial class GlowLayer : Node2D
                 if (I <= 0.01) continue;
                 vesselI = Math.Max(vesselI, I);
                 double flick = 1 + 0.08 * Math.Sin(flickT * 53 + p.Part.Id) + 0.05 * Math.Sin(flickT * 91 + 2 * p.Part.Id);
-                // Cap of compressed, glowing air pressed against the windward face, with a short wake off each side.
-                const int N = 13;
-                var arcIn = new Vector2[N]; var arcOut = new Vector2[N];
-                var cIn = new Color[N]; var cOut = new Color[N];
+                // Glowing gas pressed against the windward face: a soft elliptical blob centred on the face,
+                // sized from the part's box as projected on the flow (a leg end-on gets a small one), brightest at
+                // the stagnation point and fading to nothing at its rim.
+                var axis = new Vec(Math.Cos(p.Angle), Math.Sin(p.Angle));
+                double ext = Math.Abs(axis.Dot(front)) * p.Def.Height / 2 + Math.Abs(axis.Dot(side)) * p.Def.Width / 2;
+                double span = Math.Abs(axis.Dot(side)) * p.Def.Height / 2 + Math.Abs(axis.Dot(front)) * p.Def.Width / 2;
+                double depth = Math.Max(0.25, Math.Min(span, ext)) * (0.6 + 0.5 * I) * flick;
+                var centre = p.Pos + front * ext;
+                const int N = 20;
+                var pts = new Vector2[N + 1]; var cols = new Color[N + 1];
+                pts[0] = v.ToScreen(centre + front * (depth * 0.15));
+                // Additive: the fade is carried in RGB at alpha 1. Per-vertex alpha fades on these blobs rendered
+                // as dark wedges in front of the shield (seen on Metal); RGB fades add the same light.
+                cols[0] = (new Color(1f, 0.6f, 0.34f) * (float)(0.85 * I)) with { A = 1 };
                 for (int i = 0; i < N; i++)
                 {
-                    double t = -1 + 2.0 * i / (N - 1);
-                    double ang = t * 1.35;
-                    var dir = front * Math.Cos(ang) + side * Math.Sin(ang);
-                    double back = Math.Max(0, Math.Abs(t) - 0.6) * r * 2.5 * flick;
-                    var at = p.Pos + dir * (r * 0.95) - front * back;
-                    arcIn[i] = v.ToScreen(at);
-                    arcOut[i] = v.ToScreen(at + dir * (r * (0.35 + 0.4 * I) * flick));
-                    float fade = (float)Math.Pow(1 - Math.Abs(t) * 0.85, 1.2);
-                    cIn[i] = new Color(1f, 0.55f, 0.3f, (float)(0.8 * I * fade));
-                    cOut[i] = new Color(0.8f, 0.2f, 0.08f, 0);
+                    double ang = Math.Tau * i / (N - 1);
+                    double c = Math.Cos(ang), sn = Math.Sin(ang);
+                    // Pushed ahead of the face, swept back along the sides.
+                    double fwd = c > 0 ? depth * c : depth * 0.6 * c;
+                    pts[i + 1] = v.ToScreen(centre + front * fwd + side * ((span + depth * 0.5) * sn));
+                    cols[i + 1] = new Color(0, 0, 0, 1);
                 }
-                Gfx.Strip(this, arcOut, arcIn, cOut, cIn);
+                Gfx.Fan(this, pts, cols);
             }
+            // The sheath belongs to the whole vessel: at least the vessel-level intensity, so a shield whose own
+            // exposure is partial still sits in a bright shock layer.
+            vesselI = Math.Max(vesselI, PlasmaIntensity(pose.S));
             if (vesselI <= 0.01) continue;
             // Bow-shock sheath and the ionised wake, scaled by the most exposed part.
             double ahead = double.MinValue, behind = double.MaxValue, half = 0.5;
             foreach (var p in pose.Parts)
             {
+                // Each part's box as projected on the flow, so a long leg seen end-on does not push the shock out.
                 var dd = p.Pos - pose.Pos;
-                double r = Math.Max(p.Def.Width, p.Def.Height) / 2;
+                var axis = new Vec(Math.Cos(p.Angle), Math.Sin(p.Angle));
+                double ext = Math.Abs(axis.Dot(front)) * p.Def.Height / 2 + Math.Abs(axis.Dot(side)) * p.Def.Width / 2;
+                double span = Math.Abs(axis.Dot(side)) * p.Def.Height / 2 + Math.Abs(axis.Dot(front)) * p.Def.Width / 2;
                 double along = dd.Dot(front), across = Math.Abs(dd.Dot(side));
-                ahead = Math.Max(ahead, along + r * 0.6);
-                behind = Math.Min(behind, along - r * 0.6);
-                half = Math.Max(half, across + Math.Min(p.Def.Width, p.Def.Height) / 2);
+                ahead = Math.Max(ahead, along + ext);
+                behind = Math.Min(behind, along - ext);
+                half = Math.Max(half, across + span);
             }
             double length = Math.Max(ahead - behind, half * 2);
             double flk = 1 + 0.06 * Math.Sin(flickT * 47 + pose.Id) + 0.04 * Math.Sin(flickT * 83 + 2 * pose.Id);
             const int M = 25;
             for (int layer = 0; layer < 2; layer++)
             {
-                double gap = (layer == 0 ? 0.3 : 0.75) * half * flk, width = (layer == 0 ? 0.45 : 1.3) * half * flk;
+                double gap = (layer == 0 ? 0.25 : 0.65) * half * flk, width = (layer == 0 ? 0.45 : 1.3) * half * flk;
                 double tail = length * (layer == 0 ? 1.1 : 2.4) * (0.7 + 0.3 * vesselI);
                 var hot = layer == 0 ? new Color(0.9f, 0.52f, 0.28f, (float)(0.7 * vesselI)) : new Color(0.55f, 0.17f, 0.12f, (float)(0.45 * vesselI));
                 var inner = new Vector2[M]; var outer = new Vector2[M]; var under = new Vector2[M];
@@ -398,6 +410,16 @@ public partial class GlowLayer : Node2D
                 // Brightest along the shock line, fading both outward and inward.
                 Gfx.Strip(this, outer, inner, co, ci);
                 Gfx.Strip(this, inner, under, ci, co);
+                if (layer == 0)
+                {
+                    // The shock layer between the body and the shock is glowing gas, not sky: fill it, brightest at
+                    // the stagnation point just ahead of the leading face and dimmer back along the flanks.
+                    var fill = new Vector2[M + 1]; var fc = new Color[M + 1];
+                    fill[0] = v.ToScreen(pose.Pos + front * (ahead * 0.1));
+                    fc[0] = hot with { A = hot.A * 0.35f };
+                    for (int i = 0; i < M; i++) { fill[i + 1] = inner[i]; fc[i + 1] = ci[i] with { A = ci[i].A * 0.8f }; }
+                    Gfx.Fan(this, fill, fc);
+                }
             }
         }
     }
