@@ -9,27 +9,31 @@ varying vec2 px;
 
 void vertex() { px = VERTEX; }
 
+// Stars: sharp points of 1–2 px, fixed in the inertial frame (the screen offset is rotated by the view's up
+// angle). They stay below the bloom threshold (1.0), so they never glow; brightness follows a steep magnitude
+// distribution, so most are faint and a few stand out.
 vec3 stars(vec2 p) {
-	// Stars are fixed in the inertial frame: rotate the screen offset by the view's up angle.
 	float c = cos(env_view.w), s = sin(env_view.w);
 	vec2 o = p - env_view.xy;
-	vec2 q = vec2(c * o.x + s * o.y, -s * o.x + c * o.y) / 3.2;
+	vec2 q = vec2(c * o.x + s * o.y, -s * o.x + c * o.y);
 	vec3 col = vec3(0.0);
 	for (int layer = 0; layer < 2; layer++) {
-		float cell = layer == 0 ? 14.0 : 31.0;
+		float cell = layer == 0 ? 23.0 : 61.0;
 		vec2 g = floor(q / cell);
-		vec2 f = fract(q / cell);
 		float h = env_hash(g + float(layer) * 17.0);
-		if (h > (layer == 0 ? 0.93 : 0.8)) {
-			vec2 at = vec2(env_hash(g + 3.1), env_hash(g + 7.7)) * 0.8 + 0.1;
-			float d = length((f - at) * cell);
-			float size = layer == 0 ? 0.55 : 0.9 + 0.8 * pow(env_hash(g + 1.3), 4.0);
-			float b = exp(-d * d / (size * size)) * (layer == 0 ? 0.6 : 1.6) * (0.4 + 0.6 * env_hash(g + 9.1));
-			vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.85, 0.7), env_hash(g + 4.4));
-			col += tint * b;
+		if (h > (layer == 0 ? 0.55 : 0.6)) {
+			vec2 at = (vec2(env_hash(g + 3.1), env_hash(g + 7.7)) * 0.8 + 0.1) * cell;
+			vec2 d2 = q - g * cell - at;
+			float big = layer == 1 ? step(0.85, env_hash(g + 1.3)) : 0.0; // a few 2 px stars
+			float r = 0.55 + 0.5 * big;
+			float b = 1.0 - smoothstep(r, r + 0.6, max(abs(d2.x), abs(d2.y)));
+			float mag = pow(env_hash(g + 9.1), 3.0);
+			float lum = (layer == 0 ? 0.08 : 0.16) + (layer == 0 ? 0.22 : 0.5) * mag;
+			vec3 tint = mix(vec3(0.78, 0.86, 1.0), vec3(1.0, 0.88, 0.74), env_hash(g + 4.4));
+			col += tint * b * lum;
 		}
 	}
-	return col;
+	return min(col, vec3(0.75));
 }
 
 void fragment() {
@@ -55,7 +59,8 @@ void fragment() {
 	float cover = env_cloud.x;
 	float below = 1.0 - smoothstep(env_cloud.y, env_cloud.y + env_cloud.z, h);
 	vec3 day = env_sunlight(env_cloud.y + env_cloud.z, mu_s);
-	vec3 grey = vec3(0.55, 0.58, 0.62) * env_luma(day) * (0.35 + 0.4 * (1.0 - cover)) + vec3(0.01, 0.012, 0.02);
+	// At night an overcast deck is lit faintly from below (settlements, the pad): a dull grey-blue, not black.
+	vec3 grey = vec3(0.55, 0.58, 0.62) * env_luma(day) * (0.35 + 0.4 * (1.0 - cover)) + vec3(0.016, 0.018, 0.026);
 	sky = mix(sky, grey, below * smoothstep(0.45, 1.0, cover) * 0.9);
 
 	// Fog thickens the low sky toward a soft white.
@@ -70,7 +75,8 @@ void fragment() {
 	float clouded = mix(1.0, 0.15, below * cover);
 	sky += sun_light * (disc * 60.0 + halo) * clouded;
 
-	float dark = clamp(1.0 - env_luma(sky) * 9.0, 0.0, 1.0);
+	// Stars only in a dark sky: gone well before the twilight sky is bright.
+	float dark = 1.0 - smoothstep(0.012, 0.05, env_luma(sky));
 	sky += stars(px) * dark * (1.0 - below * cover);
 
 	// Lightning lights the whole sky through the clouds.
