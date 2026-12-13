@@ -290,7 +290,9 @@ public partial class AutoTest : Node
     {
         await Frames(10);
         Log($"Godot {Engine.GetVersionInfo()["string"]}, renderer {RenderingServer.GetVideoAdapterName()} / {RenderingServer.GetVideoAdapterVendor()}, OS {OS.GetName()}, vsync {DisplayServer.WindowGetVsyncMode()}, window {DisplayServer.WindowGetSize()}");
-        Log($"CPU {OS.GetProcessorName()} ×{OS.GetProcessorCount()}");
+        Log($"CPU {OS.GetProcessorName()} ×{OS.GetProcessorCount()}, driver {RenderingServer.GetCurrentRenderingDriverName()} api {RenderingServer.GetVideoAdapterApiVersion()}");
+        // --weather=<preset> also applies to single-flight scenarios (e.g. perf under the storm night).
+        if (scenario != "shots" && Arg("weather") is { } wx) { Main.CurrentWeather = Weather.ById(wx); Log($"weather {Main.CurrentWeather.Id}"); }
         try
         {
             switch (scenario)
