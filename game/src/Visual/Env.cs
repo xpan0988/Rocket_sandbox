@@ -12,9 +12,8 @@ namespace RocketSandbox;
 public sealed class Env
 {
     public Weather W = Weather.Default;
-    /// <summary>Sun direction (world, unit): WorldState.Sun rotated by the preset's launch-hour phase.</summary>
+    /// <summary>Sun direction (world, unit): WorldState.Sun, set by the kernel from the preset's launch hour.</summary>
     public Vec Sun = new(1, 0);
-    public double Phase;
     public double CamAlt, FocusAlt;
     /// <summary>Angle from screen-up to the camera's local up, toward screen right (0 when the view follows the vessel).</summary>
     public double Delta;
@@ -41,20 +40,22 @@ public sealed class Env
     public Vec BoltAt;
     public double BoltAge = 99;
 
+    /// <summary>Ambient at night (linear): what the eye still sees under a moonless or overcast sky.</summary>
+    public static readonly Color NightFloor = new(0.052f, 0.064f, 0.1f);
+    public const double MaxExposure = 4.5;
+    /// <summary>Adaptation key: the scene luminance the eye aims for. Only dim scenes (exposure above 1) depend on it.</summary>
+    const double Key = 0.36;
+
     public const double TexturePeriod = 40000; // metres of along-track cloud noise per texture repeat
 
     /// <summary>Rayleigh and aerosol extinction per sea-level vertical column, used for sunlight colour.</summary>
     static readonly double[] BetaR = { 0.040, 0.072, 0.155 };
 
-    public static double LaunchPhase(double hour) => (12 - hour) * Math.PI / 12;
-
     public void Update(Flight f, double realDelta)
     {
         var e = f.Earth;
         var v = f.View;
-        Phase = LaunchPhase(W.LaunchHour);
-        Sun = f.Curr.Sun.Rotate(Phase);
-        Sun /= Sun.Length;
+        Sun = f.Curr.Sun;
         Scale = e.ScaleHeight / 8500.0;
         CloudBase = W.Base * Scale;
         CloudTop = CloudBase + W.Thickness * Scale;
@@ -94,13 +95,18 @@ public sealed class Env
         double under = FocusAlt < CloudTop ? W.Cover : W.Cover * 0.3 * Gfx.Smooth(CloudTop * 3, CloudTop, FocusAlt);
         var grey = new Color(0.24f, 0.25f, 0.27f) * (float)(day * (0.55 + 0.45 * (1 - W.Cover)));
         Ambient = Gfx.Mix(sky, grey, under * 0.8);
-        Ambient += new Color(0.012f, 0.016f, 0.03f);
         Ambient = new Color(Ambient.R * W.LightTint.R, Ambient.G * W.LightTint.G, Ambient.B * W.LightTint.B) * (float)W.LightScale;
-        Night = 1 - Gfx.Smooth(-0.15, 0.1, MuCamera);
-
-        // Eye adaptation: aim the average lit surface at mid grey, within limits, ~1.5 s time constant.
+        // Eye adaptation: aim the average lit surface at mid grey, within limits, ~1.5 s time constant. Measured on
+        // the natural light only, so the night floor below is not cancelled by the adaptation it is meant to feed.
         double lum = 0.2126 * (SunColor.R * 0.35 + Ambient.R * 2.5) + 0.7152 * (SunColor.G * 0.35 + Ambient.G * 2.5) + 0.0722 * (SunColor.B * 0.35 + Ambient.B * 2.5);
-        double target = Math.Clamp(0.36 / Math.Max(lum, 1e-3), 1, 3.5);
+        // Night floor (visual.md §2.4): starlight and airglow, plus light from below a cloud deck, a dim blue that
+        // keeps the vessel, pad, terrain outline and water readable. Not scaled down by the weather's light scale.
+        double dark = 1 - Gfx.Smooth(-0.1, 0.25, MuFocus);
+        Ambient += NightFloor * (float)(0.35 + 0.65 * dark);
+        Night = 1 - Gfx.Smooth(-0.15, 0.1, MuCamera);
+        // Exposure floor (visual.md §2.4): at night the eye opens up to MaxExposure, so the night-floor ambient lands
+        // at a readable dark blue instead of black.
+        double target = Math.Clamp(Key / Math.Max(lum, 1e-3), 1, MaxExposure);
         Exposure += (target - Exposure) * Math.Min(1, realDelta / 1.5);
         if (f.Curr.Time < 0.5 || Exposure <= 0) Exposure = target;
         UpdateLightning(f, realDelta);

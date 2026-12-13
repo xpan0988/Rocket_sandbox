@@ -79,7 +79,9 @@ vec3 env_sky(float h, float mu_v, float mu_s, float cos_sun) {
 	float mie_g = 0.76;
 	float mie_ph = (1.0 - mie_g * mie_g) / pow(1.0 + mie_g * mie_g - 2.0 * mie_g * cos_sun, 1.5) * 0.08;
 	vec3 mie = vec3(1.0 - exp(-haze * view)) * mie_ph;
-	vec3 night = vec3(0.004, 0.006, 0.013) * (0.3 + 0.7 * env_rho(h));
+	// Night sky glow (airglow, starlight scattered by the air): a little brighter than the night-lit ground,
+	// so terrain and vessels stand out as silhouettes after dark.
+	vec3 night = vec3(0.011, 0.016, 0.034) * (0.3 + 0.7 * env_rho(h));
 	return (sun + high * (1.0 - smoothstep(-0.05, 0.2, mu_s))) * (ray * 0.95 + mie) + night;
 }
 

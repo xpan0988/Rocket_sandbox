@@ -16,7 +16,9 @@ public partial class Flight : Node
     public readonly Blueprint Design;
     public readonly string WorldId;
     public readonly Planet Earth;
-    public readonly Simulation Sim;
+    /// <summary>The kernel. Rebuilt only on the pad, before the first stage, when the weather (launch hour) changes.</summary>
+    public Simulation Sim { get; private set; }
+    readonly Initial? start;
     public readonly int[][] Stages;
     readonly Dictionary<int, int> circuitOf = new();
 
@@ -74,7 +76,9 @@ public partial class Flight : Node
         Design = design;
         WorldId = world;
         Earth = earth;
-        Sim = new Simulation(earth, design, start);
+        this.start = start;
+        // The weather preset sets the launch hour; the kernel derives WorldState.Sun from it (docs/visual.md §2).
+        Sim = new Simulation(earth, design, start, Main.CurrentWeather.LaunchHour);
         Stages = design.Stages();
         foreach (var n in design.Nodes) circuitOf[n.Id] = n.Circuit;
         Curr = Prev = Sim.State;
@@ -155,6 +159,8 @@ public partial class Flight : Node
         Submit(new Command(ActionKind.Stage));
     }
     double lastStageRequest = -1;
+    /// <summary>True once the player has staged: the launch hour is fixed from here on.</summary>
+    public bool Staged => lastStageRequest >= 0;
 
     /// <summary>Deploy every packed parachute on the focused vessel (kernel: part 0 = all chutes).</summary>
     public void Deploy()
@@ -383,6 +389,15 @@ public partial class Flight : Node
     public void SetWeather(Weather w)
     {
         Env.W = w;
+        if (!Staged && w.LaunchHour != Sim.LaunchHour)
+        {
+            // Nothing has happened yet: restart the kernel at the new launch hour so the sun matches WorldState.Sun.
+            Sim = new Simulation(Earth, Design, start, w.LaunchHour);
+            Curr = Prev = Sim.State;
+            RenderTime = Curr.Time;
+            Submit(new Command(ActionKind.Throttle, Throttle));
+            BuildPoses(0);
+        }
         Env.Exposure = 0; // re-seed eye adaptation
         World.Refresh();
     }

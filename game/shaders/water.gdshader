@@ -28,13 +28,16 @@ void fragment() {
 	vec3 shallow = vec3(0.06, 0.28, 0.30), deepc = vec3(0.01, 0.06, 0.12);
 	float dd = smoothstep(0.0, 60.0 * env_time.w, depth);
 	vec3 body = mix(shallow, deepc, dd);
-	vec3 light = env_ambient.rgb * 1.5 + sun * max(mu, 0.0) * 0.6;
+	vec3 light = env_ambient.rgb * 2.2 + sun * max(mu, 0.0) * 0.6;
 	vec3 col = body * light * mix(1.0, 0.35, smoothstep(0.0, 25.0, depth));
 	// Surface film: sky reflection (Fresnel at grazing view) and the sun's glitter path.
 	float px_m = 1.0 / env_view.z;
 	float surf = 1.0 - smoothstep(0.0, max(px_m * 6.0, 0.6), depth);
 	float glint = pow(clamp(ripple * 1.3 - 0.25, 0.0, 1.0), 6.0) * smoothstep(-0.05, 0.3, mu);
-	col = mix(col, skyc * (0.7 + 0.3 * ripple), surf * 0.75);
+	// The film reflects at least the ambient sky glow, so the surface stays visible at night (visual.md §2.4),
+	// and a thin crisp line marks the waterline at any zoom.
+	col = mix(col, max(skyc, env_ambient.rgb * 0.9) * (0.7 + 0.3 * ripple), surf * 0.75);
+	col += env_ambient.rgb * 0.7 * (1.0 - smoothstep(0.0, px_m * 2.5, depth));
 	col += sun * glint * surf * 3.0;
 	// Light shafts under the surface when the sun is high.
 	float shaft = texture(noise, vec2(s / ENV_PERIOD * 160.0 + depth * 0.004, t * 0.01)).r;
