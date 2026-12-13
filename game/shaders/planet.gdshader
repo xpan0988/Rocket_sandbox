@@ -18,16 +18,19 @@ float profile(float lon, float lod) {
 }
 
 // The rim (lat = 0) is exactly the kernel profile; it is the only surface the 2D world has. Inward the disc is
-// a pole view with no physical counterpart, so the profile (low-passed, gently warped) hands over to a 2D
-// continent field in planet-fixed coordinates. A 1D profile swept by 2D noise draws contour rings; this does not.
+// a pole view with no physical counterpart, so the profile hands over within a thin band to a 2D continent field
+// in planet-fixed coordinates: a few large, blocky continents and wide oceans with one clear coastline, not
+// high-frequency noise. The heavily low-passed rim profile biases the field so coasts continue inward.
 float height_at(float lon, float lat, vec2 p) {
-	float w = smoothstep(0.02, 0.4, lat);
-	float warp = w * 0.35 * (textureLod(clouds, vec2(lon / (2.0 * ENV_PI) * 2.0, lat * 0.4), 2.0).r - 0.5);
-	float rim = profile(lon + warp, w * 5.0);
-	vec2 c = p * 0.85 + vec2(0.37, 0.61);
-	float n = textureLod(clouds, c, 0.0).r * 0.5 + textureLod(clouds, c * 2.3 + vec2(0.17, 0.83), 0.0).r * 0.3
-		+ textureLod(clouds, c * 5.7 + vec2(0.71, 0.29), 0.0).r * 0.2;
-	float field = (n - 0.5) * 3.2;
+	float w = smoothstep(0.0, 0.16, lat);
+	float rim = profile(lon, 0.0);
+	// Domain-warped low-frequency noise: ~4–6 continents across the disc.
+	vec2 c = p * 0.42 + vec2(0.37, 0.61);
+	vec2 warp = vec2(textureLod(clouds, c * 0.7 + vec2(0.5, 0.1), 0.0).r, textureLod(clouds, c * 0.7 + vec2(0.2, 0.7), 0.0).r) - 0.5;
+	c += warp * 0.18;
+	float n = textureLod(clouds, c, 1.5).r * 0.8 + textureLod(clouds, c * 2.1 + vec2(0.17, 0.83), 1.0).r * 0.2;
+	float broad = profile(lon, 7.0);
+	float field = (n - 0.56) * 4.5 + broad * 0.35 * (1.0 - smoothstep(0.1, 0.9, lat));
 	return mix(rim, field, w);
 }
 
@@ -65,36 +68,28 @@ void fragment() {
 		bool water = hgt < 0.0;
 		if (water) {
 			float depth = clamp(-hgt, 0.0, 1.0);
-			col = mix(vec3(0.07, 0.32, 0.38), vec3(0.015, 0.09, 0.2), smoothstep(0.0, 0.5, depth));
+			// A narrow shelf along the coast, then uniform deep ocean.
+			col = mix(vec3(0.06, 0.26, 0.33), vec3(0.016, 0.075, 0.17), smoothstep(0.0, 0.18, depth));
 		} else {
+			// Broad climate zones (a very low-frequency field), not elevation speckle: forest, grassland, desert,
+			// with bare rock only on the highest ground.
 			float e = clamp(hgt, 0.0, 1.0);
-			col = mix(vec3(0.16, 0.30, 0.12), vec3(0.36, 0.31, 0.20), smoothstep(0.25, 0.7, e));
-			col = mix(col, vec3(0.42, 0.40, 0.38), smoothstep(0.75, 0.95, e));
-			col = mix(col, vec3(0.55, 0.50, 0.36), smoothstep(0.02, 0.0, e) * 0.6); // beaches
+			float dry = textureLod(clouds, pf * 0.3 + vec2(0.13, 0.47), 3.0).r;
+			col = mix(vec3(0.13, 0.27, 0.11), vec3(0.27, 0.33, 0.15), smoothstep(0.35, 0.55, dry));
+			col = mix(col, vec3(0.46, 0.39, 0.25), smoothstep(0.58, 0.72, dry));
+			col = mix(col, vec3(0.40, 0.38, 0.36), smoothstep(0.85, 1.0, e) * 0.7);
 		}
 
 		// Sunlight: colour from the air column at the surface, so the terminator warms.
 		vec3 sunl = env_sunlight(0.0, ndl);
 		vec3 lit = col * (sunl * max(ndl, 0.0) + vec3(0.01, 0.012, 0.02));
 
-		// Ocean glint
+		// Ocean glint: a small, soft sun reflection (below the bloom threshold) where the sea faces it.
 		if (water) {
 			vec3 hv = normalize(vec3(sun, 0.0) + vec3(0.0, 0.0, 1.0));
 			float nh = max(dot(n, hv), 0.0);
-			lit += sunl * (pow(nh, 220.0) * 1.2 + pow(nh, 30.0) * 0.05) * step(0.0, ndl);
-		}
-
-		// City lights on the night side, on land, in clusters.
-		if (!water) {
-			// Small soft points, clustered along coasts, scaled to stay sub-pixel-ish on screen.
-			vec2 cq = vec2(lon * 140.0, lat * 140.0);
-			vec2 cell = floor(cq);
-			vec2 at = vec2(env_hash(cell + 1.7), env_hash(cell + 5.3));
-			float d = length(fract(cq) - at);
-			float city = smoothstep(0.18, 0.0, d) * step(0.72, env_hash(cell));
-			float coast = 1.0 - smoothstep(0.0, 0.35, hgt);
-			float lights = city * (0.35 + 0.65 * coast) * smoothstep(0.6, 0.0, lat);
-			lit += vec3(1.0, 0.72, 0.42) * lights * 1.2 * smoothstep(0.0, -0.18, ndl);
+			// Kept away from the limb, where a grazing glint read as a stray white dot.
+			lit += sunl * (pow(nh, 90.0) * 0.07 + pow(nh, 16.0) * 0.012) * step(0.0, ndl) * smoothstep(0.2, 0.5, z);
 		}
 
 		// Clouds rotating with the planet, drifting a little faster.
