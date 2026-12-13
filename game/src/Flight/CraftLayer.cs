@@ -103,11 +103,20 @@ public partial class CraftLayer : Node2D
     }
 }
 
-/// <summary>Unlit vapour effects drawn over the hull: the transonic condensation collar.</summary>
+/// <summary>The transonic condensation collar (shaders/vapour.gdshader), drawn over the hull: a shell of fog that
+/// starts at the vehicle's widest station and opens aft along the airflow, strongest just below Mach 1.</summary>
 public partial class VapourLayer : Node2D
 {
     readonly Flight f;
-    public VapourLayer(Flight f) { this.f = f; }
+    public VapourLayer(Flight f)
+    {
+        this.f = f;
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vapour.gdshader") };
+        mat.SetShaderParameter("noise", ProcTex.Noise);
+        Material = mat;
+    }
+
+    public override void _Process(double delta) => QueueRedraw();
 
     public override void _Draw()
     {
@@ -115,37 +124,60 @@ public partial class VapourLayer : Node2D
             if (pose.Id == f.Curr.Focus && pose.Length * f.View.Scale >= 4) Condensation(f.View, pose);
     }
 
-    /// <summary>Prandtl–Glauert style vapour collar near Mach 1 in dense air.</summary>
+    /// <summary>0..1: needs dense, humid air and a narrow window around high subsonic Mach.</summary>
+    public static double Strength(Flight f, VesselState s)
+    {
+        double dens = f.Earth.Density > 0 ? s.Air.Density / f.Earth.Density : 0;
+        double window = 1 - Math.Abs(s.Mach - 0.97) / 0.11;
+        if (window <= 0) return 0;
+        return Gfx.Smooth(0, 1, window) * Gfx.Smooth(0.08, 0.5, dens) * (0.6 + 0.4 * f.Env.W.Cover + 0.3 * f.Env.W.Fog);
+    }
+
+    /// <summary>Largest distance of the hull from the vehicle axis (m).</summary>
+    public static double Radius(Pose pose)
+    {
+        var axis = Gfx.Dir(pose.Angle);
+        double radius = 0;
+        foreach (var p in pose.Parts) radius = Math.Max(radius, Math.Abs((p.Pos - pose.Pos).Dot(axis.Tangent)) + p.Def.Width / 2);
+        return Math.Max(radius, 0.6);
+    }
+
     void Condensation(View v, Pose pose)
     {
         var s = pose.S;
-        double dens = f.Earth.Density > 0 ? s.Air.Density / f.Earth.Density : 0;
-        double a = (1 - Math.Abs(s.Mach - 1.0) / 0.13) * Gfx.Smooth(0.08, 0.5, dens) * (0.6 + 0.4 * f.Env.W.Cover);
-        if (a <= 0) return;
-        var air = pose.Vel - f.Earth.Surface(pose.Pos);
-        if (air.Length < 1) return;
-        var back = air * (-1 / air.Length);
-        var axis = Gfx.Dir(pose.Angle);
-        double half = pose.Length / 2;
-        // Collar centred a little behind the nose, opening backwards along the airflow.
-        var apex = pose.Pos + axis * (half * 0.25);
-        double radius = 0;
-        foreach (var p in pose.Parts) radius = Math.Max(radius, Math.Abs((p.Pos - pose.Pos).Dot(axis.Tangent)) + p.Def.Width / 2);
-        radius = Math.Max(radius, 1.2) * 1.9;
+        double a = Math.Min(1, Strength(f, s));
+        if (a <= 0.01) return;
+        var flow = pose.Vel - f.Earth.Surface(pose.Pos);
+        if (flow.Length < 1) return;
+        var back = flow * (-1 / flow.Length);
         var side = back.Tangent;
-        for (int layer = 0; layer < 3; layer++)
+        var axis = Gfx.Dir(pose.Angle);
+        // Shock station: the forward end of the widest parts (within 85 % of the largest radius).
+        double radius = Radius(pose), station = double.NegativeInfinity;
+        foreach (var p in pose.Parts)
         {
-            double k = 1 + layer * 0.35;
-            var pts = new Vector2[]
-            {
-                v.ToScreen(apex + side * (radius * 0.25 * k)),
-                v.ToScreen(apex - side * (radius * 0.25 * k)),
-                v.ToScreen(apex + back * (radius * 1.1 * k) - side * (radius * k)),
-                v.ToScreen(apex + back * (radius * 1.5 * k)),
-                v.ToScreen(apex + back * (radius * 1.1 * k) + side * (radius * k)),
-            };
-            Gfx.Fan(this, new[] { pts[0], pts[4], pts[3], pts[2], pts[1] }, new Color(1, 1, 1, (float)(a * 0.22 / k)));
+            double lateral = Math.Abs((p.Pos - pose.Pos).Dot(axis.Tangent)) + p.Def.Width / 2;
+            if (lateral < radius * 0.85) continue;
+            station = Math.Max(station, (p.Pos - pose.Pos).Dot(axis) + p.Def.Height / 2);
         }
+        if (double.IsNegativeInfinity(station)) station = 0;
+        var origin = pose.Pos + axis * station;
+        double R0 = radius * 1.05;
+        const int N = 14;
+        const double X0 = -0.3, X1 = 4.5;
+        var outer = new Vector2[N + 1]; var inner = new Vector2[N + 1];
+        var uo = new Vector2[N + 1]; var ui = new Vector2[N + 1];
+        for (int i = 0; i <= N; i++)
+        {
+            double x = X0 + (X1 - X0) * i / N;
+            double w = (1.05 + 0.85 * Math.Pow(Math.Max(x + 0.2, 0), 0.75)) * 1.15 + 0.2;
+            outer[i] = v.ToScreen(origin + back * (x * R0) - side * (w * R0));
+            inner[i] = v.ToScreen(origin + back * (x * R0) + side * (w * R0));
+            uo[i] = new Vector2((float)x, (float)-w);
+            ui[i] = new Vector2((float)x, (float)w);
+        }
+        float seed = (float)((pose.Id * 0.37) % 1.0);
+        Gfx.StripUV(this, outer, inner, uo, ui, new Color(seed, 0, 0, (float)a));
     }
 }
 
@@ -179,6 +211,13 @@ public partial class PlumeLayer : Node2D
         }
     }
 
+    /// <summary>Visible flame length (m): grows with throttle (power = √(thrust / max)) and in thin air.</summary>
+    public static double FlameLength(Definition d, double power, double thin)
+    {
+        double exit = d.Geometry.Exit > 0 ? d.Geometry.Exit / 2 : d.Width * 0.4;
+        return Math.Max(d.Width, exit * 2) * (2.2 + 5.5 * power) * (1 + 0.7 * thin) * (d.Kind == PartKind.Solid ? 1.25 : 1);
+    }
+
     public override void _Draw()
     {
         var v = f.View;
@@ -200,7 +239,7 @@ public partial class PlumeLayer : Node2D
                 var side = exhaust.Tangent;
                 double exit = d.Geometry.Exit > 0 ? d.Geometry.Exit / 2 : d.Width * 0.4;
                 double thin = 1 - Math.Clamp(ratio, 0, 1);
-                double length = Math.Max(d.Width, exit * 2) * (2.2 + 5.5 * power) * (1 + 0.7 * thin) * (solid ? 1.25 : 1);
+                double length = FlameLength(d, power, thin);
                 double L = Math.Min(63.5, length / exit);
                 var origin = part.Pos - axis * (d.Geometry.Length / 2);
                 // Strip around the envelope (same profile as the shader, plus margin).
@@ -216,14 +255,17 @@ public partial class PlumeLayer : Node2D
                     uo[i] = new Vector2((float)a, (float)-w);
                     ui[i] = new Vector2((float)a, (float)w);
                 }
-                var data = new Color((float)power, (float)Math.Clamp(ratio, 0, 1), solid ? 1 : 0, (float)(L / 64));
+                float seed = (float)((e.Id * 0.6180339887) % 1.0);
+                var data = new Color((float)power, (float)Math.Clamp(ratio, 0, 1), (solid ? 1 : 0) + 0.49f * seed, (float)(L / 64));
                 Gfx.StripUV(this, outer, inner, uo, ui, data);
 
                 // Light: placed a little downstream; vacuum flames are faint and light little.
                 double energy = power * (solid ? 2.2 : 1.4) * (solid ? 1 : 0.3 + 0.7 * (1 - thin));
                 var at = v.ToScreen(origin + exhaust * (length * 0.18));
                 float radius = (float)Math.Max(length * v.Scale * 1.3, 30);
-                var col = solid ? new Color(1f, 0.78f, 0.5f) : Gfx.Mix(new Color(1f, 0.55f, 0.25f), new Color(0.6f, 0.55f, 1f), thin * thin);
+                double vac = Gfx.Smooth(0.75, 0.99, thin);
+                energy *= 0.93 + 0.07 * Math.Sin(Time.GetTicksMsec() * 0.047 + e.Id * 2.3); // flicker with the flame
+                var col = solid ? new Color(1f, 0.78f, 0.5f) : Gfx.Mix(new Color(1f, 0.55f, 0.22f), new Color(0.6f, 0.55f, 1f), vac);
                 candidates.Add((energy, at, radius, (float)Math.Max(exit * v.Scale * 3, 6), col));
             }
         }

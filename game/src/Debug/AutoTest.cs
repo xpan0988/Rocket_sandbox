@@ -59,7 +59,7 @@ public partial class AutoTest : Node
         bool was = sampling; sampling = false;
         // Debug: --hide=Name,Name hides flight children by node name (layer isolation).
         if (Arg("hide") is { } hide && main.CurrentFlight is { } fl)
-            foreach (var child in fl.GetChildren())
+            foreach (var child in fl.GetChildren().Concat(fl.WorldView.GetChildren()))
                 if (child is CanvasItem item && hide.Split(',').Contains(child.Name.ToString())) item.Visible = false;
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var img = GetViewport().GetTexture().GetImage();
@@ -185,6 +185,39 @@ public partial class AutoTest : Node
                 await Seconds(0.8);
                 await Shot(name);
                 break;
+            // Effect close-ups (not in the documented matrix): plume, smoke and vapour at readable scale.
+            case "fxpad":
+                f = Start(booster);
+                await Frames(20);
+                Zoom(f, 12);
+                f.Stage();
+                await Seconds(Arg("t") is { } tt ? double.Parse(tt, System.Globalization.CultureInfo.InvariantCulture) : 2.2);
+                await Shot(name);
+                break;
+            case "sonic":
+            {
+                double h0 = 2500;
+                f = Start(booster, new Initial(Surface(0, h0), Gfx.Dir(0) * 318 + Spin(0, h0)));
+                await Frames(5);
+                f.Stage();
+                Zoom(f, 9);
+                var until = clock.Elapsed.TotalSeconds + 15;
+                while (clock.Elapsed.TotalSeconds < until && (f.FocusState?.Mach ?? 0) < 1.0) await Frames(1);
+                Log($"{name}: mach {f.FocusState?.Mach:0.000} h={f.FocusState?.Height:0}");
+                await Shot(name);
+                break;
+            }
+            case "vacuum":
+            {
+                double h = 80000, r = R + h, v = Math.Sqrt(planet.Mu / r);
+                f = Start(booster, new Initial(Surface(0.15, h), Gfx.Dir(0.15).Tangent * v, 0.15 + Math.PI / 2));
+                await Frames(10);
+                f.Stage();
+                Zoom(f, 10);
+                await Seconds(1.5);
+                await Shot(name);
+                break;
+            }
             case "high":
                 f = Start(booster, new Initial(Surface(0, 6 * planet.ScaleHeight), Gfx.Dir(0.2) * 700 + Spin(0, 33000) + Gfx.Dir(0).Tangent * 600, 0.35));
                 await Frames(5);

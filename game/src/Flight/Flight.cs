@@ -47,6 +47,9 @@ public partial class Flight : Node
     public Color PadGlow;
     public DirectionalLight2D SunLight = null!;
     public WorldEnvironment Post = null!;
+    /// <summary>HDR viewport holding every world layer (docs/architecture.md "渲染器"); the HUD stays outside it.</summary>
+    public SubViewport WorldView = null!;
+    TextureRect worldImage = null!;
 
     // Prediction budget
     double predictTimer;
@@ -82,24 +85,41 @@ public partial class Flight : Node
 
     public override void _Ready()
     {
+        // The world renders into its own HDR viewport that owns the environment (bloom, AgX, eye adaptation).
+        // A WorldEnvironment tonemaps the whole viewport it lives in, so with the world in the root viewport the
+        // HUD was scaled by the night exposure too. Map overlay and HUD now draw on top, outside the tonemap.
+        WorldView = new SubViewport
+        {
+            Name = "WorldView", OwnWorld3D = true, UseHdr2D = true, Disable3D = true, TransparentBg = false,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false, GuiDisableInput = true,
+        };
+        AddChild(WorldView);
+        worldImage = new TextureRect
+        {
+            Name = "WorldImage", Texture = WorldView.GetTexture(), MouseFilter = Control.MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
+        };
+        AddChild(worldImage);
+        FitWorldView();
+
         Post = new WorldEnvironment { Environment = PostEnvironment(), Name = "Post" };
-        AddChild(Post);
+        WorldView.AddChild(Post);
         SunLight = new DirectionalLight2D { Name = "Sun", Height = 0.25f, Energy = 1, BlendMode = Light2D.BlendModeEnum.Add, RangeItemCullMask = PartArt.LightBit };
-        AddChild(SunLight);
+        WorldView.AddChild(SunLight);
         World = new WorldLayer(this);
         Fx = new Fx(this);
         Crafts = new CraftLayer(this);
         Map = new MapLayer(this);
         Crafts.Name = "Crafts"; Crafts.Plumes.Name = "Plumes"; Crafts.Glow.Name = "Glow";
-        AddChild(World);
-        Fx.AddBackTo(this);
-        AddChild(Crafts.Plumes);
-        AddChild(Crafts);
+        WorldView.AddChild(World);
+        Fx.AddBackTo(WorldView);
+        WorldView.AddChild(Crafts.Plumes);
+        WorldView.AddChild(Crafts);
         Vapour = new VapourLayer(this) { Name = "Vapour" };
-        AddChild(Vapour);
-        Fx.AddFrontTo(this);
-        AddChild(Crafts.Glow);
-        AddChild(World.Front);
+        WorldView.AddChild(Vapour);
+        Fx.AddFrontTo(WorldView);
+        WorldView.AddChild(Crafts.Glow);
+        WorldView.AddChild(World.Front);
         AddChild(Map);
         Hud = new Hud(this);
         AddChild(Hud);
@@ -238,9 +258,26 @@ public partial class Flight : Node
     int focusRequest;
 
     // ---------------- main loop ----------------
+    /// <summary>Same pixel size as the root viewport, same canvas units (so FRAGCOORD and screen px agree).</summary>
+    void FitWorldView()
+    {
+        var logical = GetViewport().GetVisibleRect().Size;
+        var pixels = GetViewport().GetTexture().GetSize();
+        if (pixels.X < 1 || pixels.Y < 1) pixels = logical;
+        var size = new Vector2I(Math.Max(1, Mathf.RoundToInt(pixels.X)), Math.Max(1, Mathf.RoundToInt(pixels.Y)));
+        if (WorldView.Size != size) WorldView.Size = size;
+        var over = new Vector2I(Mathf.RoundToInt(logical.X), Mathf.RoundToInt(logical.Y));
+        bool scaled = over != size;
+        WorldView.Size2DOverrideStretch = scaled;
+        WorldView.Size2DOverride = scaled ? over : Vector2I.Zero;
+        worldImage.Position = Vector2.Zero;
+        worldImage.Size = logical;
+    }
+
     public override void _Process(double delta)
     {
         Screen = GetViewport().GetVisibleRect().Size;
+        FitWorldView();
         ReadKeys();
         UpdatePitch();
 
