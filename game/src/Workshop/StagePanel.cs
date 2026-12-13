@@ -62,7 +62,7 @@ public partial class StagePanel : VBoxContainer
         }
     }
 
-    static Label Wrap(Label l) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(280, 0); return l; }
+    static Label Wrap(Label l) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(Workshop.RightWidth - 40, 0); return l; }
 
     Control Card(List<List<int>> stages, int index)
     {
@@ -73,12 +73,12 @@ public partial class StagePanel : VBoxContainer
         var title = UiKit.Label(extra ? "＋ 新的一级" : $"第 {index + 1} 级", 17, extra ? UiKit.Dim : UiKit.Text);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(title);
-        HBoxContainer? tools = null;
+        HFlowContainer? tools = null;
         if (!extra)
         {
             string dv = ws.Stats is { } st && index < st.Stages.Count ? $"真空 Δv {st.Stages[index].Vacuum:0} m/s" : "";
             row.AddChild(UiKit.Label(dv, 14, UiKit.Dim));
-            tools = new HBoxContainer();
+            tools = new HFlowContainer();
             tools.AddChild(Small("▲ 提前", index > 0, () => { var s = Working(); (s[index - 1], s[index]) = (s[index], s[index - 1]); Commit(s); }, "与上一级交换顺序"));
             tools.AddChild(Small("▼ 推后", index + 1 < stages.Count, () => { var s = Working(); (s[index + 1], s[index]) = (s[index], s[index + 1]); Commit(s); }, "与下一级交换顺序"));
             tools.AddChild(Small("合并下一级", index + 1 < stages.Count, () => { var s = Working(); s[index].AddRange(s[index + 1]); s.RemoveAt(index + 1); Commit(s); }, "与下一级合并为同时触发"));

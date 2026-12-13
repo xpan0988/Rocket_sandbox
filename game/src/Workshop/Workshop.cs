@@ -84,8 +84,10 @@ public partial class Workshop : Control
         // Centre
         var centre = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddChild(centre);
-        var bar = new HBoxContainer();
-        bar.AddThemeConstantOverride("separation", 6);
+        // The toolbar wraps onto a second row in narrow windows instead of forcing the right column off screen.
+        var bar = new HFlowContainer();
+        bar.AddThemeConstantOverride("h_separation", 6);
+        bar.AddThemeConstantOverride("v_separation", 6);
         centre.AddChild(bar);
         bar.AddChild(UiKit.Button("新建", NewDesign, 62, 16));
         bar.AddChild(UiKit.Button("打开", OpenDialog, 62, 16));
@@ -110,7 +112,6 @@ public partial class Workshop : Control
         worldPick.ItemSelected += i => { Ed.Checkpoint(); Ed.World = GameData.WorldIds[i]; Changed(); };
         bar.AddChild(worldPick);
         bar.AddChild(Weather.Picker());
-        bar.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         bar.AddChild(UiKit.Button("帮助", ShowHelp, 62, 16));
 
         var canvasPanel = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -150,7 +151,7 @@ public partial class Workshop : Control
         centre.AddChild(errorBox);
 
         // Right column
-        var right = new VBoxContainer { CustomMinimumSize = new Vector2(372, 0) };
+        var right = new VBoxContainer { CustomMinimumSize = new Vector2(RightWidth, 0) };
         statsBox = new VBoxContainer();
         right.AddChild(statsBox);
         right.AddChild(new HSeparator());
@@ -164,6 +165,9 @@ public partial class Workshop : Control
         right.AddChild(launch);
         row.AddChild(UiKit.PanelBox(right));
     }
+
+    /// <summary>Right column content width; everything in it (stats, staging) wraps to this.</summary>
+    public const float RightWidth = 330;
 
     static Label Wrap(Label l, float width) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(width, 0); return l; }
 
@@ -232,9 +236,9 @@ public partial class Workshop : Control
         Row("合计 Δv", $"{sumSea:0} / {sumVac:0} m/s", UiKit.Info);
         statsBox.AddChild(grid);
         var note = UiKit.Label("Δv 为海平面 / 真空理想值，未计重力、阻力和转向损失。入轨约需 " + (Ed.World == "real" ? "9400" : "2900") + " m/s 以上（经验值）。", 13, UiKit.Dim);
-        statsBox.AddChild(Wrap(note, 340));
-        if (st.Twr < 1 && st.Twr > 0) statsBox.AddChild(Wrap(UiKit.Label("推重比低于 1：火箭无法离地。", 15, UiKit.Bad), 330));
-        else if (st.Twr == 0) statsBox.AddChild(Wrap(UiKit.Label("第 1 级没有可点燃的发动机。", 15, UiKit.Warn), 330));
+        statsBox.AddChild(Wrap(note, RightWidth));
+        if (st.Twr < 1 && st.Twr > 0) statsBox.AddChild(Wrap(UiKit.Label("推重比低于 1：火箭无法离地。", 15, UiKit.Bad), RightWidth));
+        else if (st.Twr == 0) statsBox.AddChild(Wrap(UiKit.Label("第 1 级没有可点燃的发动机。", 15, UiKit.Warn), RightWidth));
     }
 
     void UpdateErrors()
