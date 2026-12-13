@@ -286,10 +286,33 @@ public partial class PadLayer : Node2D
         }
         Vector2 P(double along, double height) => v.ToScreen(basePt + side * along + up * height);
         double w = Math.Max(14, padHalf * 4 + 8);
-        // Concrete apron and the flame trench under the vehicle.
-        Gfx.Fan(this, new[] { P(-w, 0.01), P(w, 0.01), P(w - 2, -3), P(-w + 2, -3) }, Lit(new Color(0.5f, 0.5f, 0.5f)));
-        Gfx.Fan(this, new[] { P(-w, 0.01), P(w, 0.01), P(w, -0.25), P(-w, -0.25) }, Lit(new Color(0.62f, 0.62f, 0.6f)));
-        Gfx.Fan(this, new[] { P(-padHalf * 0.8, 0.02), P(padHalf * 0.8, 0.02), P(padHalf * 0.8, -2.6), P(-padHalf * 0.8, -2.6) }, Lit(new Color(0.08f, 0.08f, 0.09f), 0.2));
+        // The pad is cut into the ground (visual.md §4): the deck is flush with the surface, and the cross-section
+        // shows its foundation, the flame trench under the vehicle with its deflector, and the mount blocks.
+        void Quad(double a0, double h0, double a1, double h1, Color c) => Gfx.Fan(this, new[] { P(a0, h0), P(a1, h0), P(a1, h1), P(a0, h1) }, c);
+        var concrete = new Color(0.55f, 0.55f, 0.53f);
+        double trench = padHalf * 0.9, floor = -Math.Max(3.5, padHalf * 1.4), deck = -0.7, footing = floor - 1.0;
+        // Foundation block with a slightly wider footing; the cut face is lit by the ambient only.
+        Quad(-w + 1.5, deck, w - 1.5, footing, Lit(concrete * 0.42f, 0.1));
+        Quad(-w + 0.8, footing + 0.5, w - 0.8, footing, Lit(concrete * 0.34f, 0.05));
+        // Formwork joints on the cut face.
+        float jw = (float)Math.Clamp(v.Scale * 0.05, 1, 2);
+        for (double x = -w + 4; x < w - 2; x += 4)
+            if (Math.Abs(x) > trench + 0.5) DrawLine(P(x, deck), P(x, footing + 0.5), Lit(concrete * 0.28f, 0.05), jw, true);
+        // Deck slab: the lit top surface and its edge.
+        Quad(-w, 0.02, w, deck, Lit(concrete * 0.85f, 0.6));
+        Quad(-w, 0.02, w, -0.12, Lit(concrete * 1.15f));
+        // Flame trench: a dark open channel with concrete walls and a wedge deflector splitting the exhaust.
+        Quad(-trench, 0.03, trench, floor, Lit(new Color(0.05f, 0.05f, 0.055f), 0.1));
+        Quad(-trench - 0.5, 0.03, -trench, floor, Lit(concrete * 0.75f, 0.3));
+        Quad(trench, 0.03, trench + 0.5, floor, Lit(concrete * 0.75f, 0.3));
+        Gfx.Fan(this, new[] { P(-trench, floor), P(trench, floor), P(0, floor + Math.Min(trench * 0.9, -floor * 0.6)) }, Lit(new Color(0.42f, 0.4f, 0.38f), 0.5));
+        // Mount blocks either side of the vehicle, and hold-down arms reaching to its base.
+        foreach (int sgn in new[] { -1, 1 })
+        {
+            double m = sgn * (trench + 0.5);
+            Quad(m, 1.1, m + sgn * 1.4, 0.02, Lit(concrete * 0.95f, 0.8));
+            Quad(m + sgn * 1.4, 1.1, m, 0.85, Lit(concrete * 1.1f));
+        }
         // Service tower to the left of the rocket: two legs, cross bracing, a swing arm and a beacon.
         double x0 = -(padHalf + 3.5), x1 = x0 - 2.2;
         float lw = (float)Math.Clamp(v.Scale * 0.18, 1, 4);
