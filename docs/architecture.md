@@ -200,7 +200,7 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 - `project.godot`：`renderer/rendering_method="forward_plus"`，`rendering_method.mobile="mobile"`，`viewport/hdr_2d=true`。Windows 默认 Vulkan，可用 `--rendering-driver d3d12` 切换；macOS 走 Metal。
 - 显卡要求：Vulkan 1.0、D3D12 或 Metal。只支持 OpenGL 的老集显无法启动，0.5 不再提供 Compatibility 回退。
 - 全程 2D HDR：只有发光体（太阳、尾焰、等离子体、闪电、城市灯光）输出超过 1.0 的颜色。
-- 后处理在每个 `Flight` 的 `WorldEnvironment`（节点名 `Post`）里：画布背景模式，`BackgroundCanvasMaxLayer = 1`，HDR 阈值 1.0 的泛光（第 1、3、5 级，Softlight 混合），AgX 色调映射。界面在 CanvasLayer 10，不参与泛光和色调映射。曝光 `Env.Exposure` 随场景亮度缓慢适应，破云和昼夜切换时会短暂过冲。
+- 世界画在 `Flight` 的子视口 `WorldView`（`SubViewport`，`OwnWorld3D`、2D HDR，尺寸跟随根视口的像素尺寸）里，再由一个 `TextureRect` 贴回主视口。后处理在这个子视口的 `WorldEnvironment`（节点名 `Post`）里：画布背景模式，`BackgroundCanvasMaxLayer = 1`，HDR 阈值 1.0 的泛光（第 1、3、5 级，Softlight 混合），AgX 色调映射。`WorldEnvironment` 作用于所在视口的全部画布层，所以地图和 HUD 留在主视口，不受泛光、色调映射和曝光影响，夜间曝光升高时界面亮度不变。曝光 `Env.Exposure` 随场景亮度缓慢适应，破云和昼夜切换时会短暂过冲。
 - 灯光：一个 `DirectionalLight2D`（太阳）加最多 12 个 `PointLight2D`（尾焰，超出时按推力取最大的几个）。灯光只作用于 `PartArt.LightBit` 层，即零件、装配间零件和受光的烟雾，不照亮天空和地形着色器（它们自己读环境状态着色）。
 - `--autotest=lab` 输出 HDR 阶梯、泛光、色调映射和法线光照的自检图，日志里记录实际的渲染方法、驱动和 API 版本。
 
@@ -238,7 +238,8 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 Main                         载入数据，切换装配间 / 飞行，F12 截图，持有当前天气
 ├─ Workshop (Control)        零件栏、BuildCanvas、统计、StagePanel、天气选择、保存与打开
 └─ Flight (Node)             持有 Simulation 与 Env，每帧推进、插值并分发事件
-   ├─ Post (WorldEnvironment)   泛光与 AgX 色调映射
+   ├─ WorldView (SubViewport)   世界与后处理，经 TextureRect 贴到主视口；以下到 FrontLayer 都在其中
+   ├─ Post (WorldEnvironment)   泛光、AgX 色调映射与自适应曝光，只作用于 WorldView
    ├─ Sun (DirectionalLight2D)  太阳，只照亮 LightBit 层
    ├─ WorldLayer                1–6 层
    │  ├─ Sky                    sky 着色器
@@ -247,15 +248,15 @@ Main                         载入数据，切换装配间 / 飞行，F12 截�
    │  ├─ CloudBack              cloud 着色器，后云层
    │  ├─ TerrainLayer           近地形剖面（ground）与水面（water），CPU 条带
    │  └─ PadLayer               发射台与塔架
-   ├─ Smoke (Fx)                烟、蒸汽、尾迹（MultiMesh，smoke 着色器）
+   ├─ Smoke (Fx)                烟、蒸汽、凝结雾丝（MultiMesh，smoke 着色器）
    ├─ Plumes (PlumeLayer)       尾焰条带（plume）与最多 12 个 PointLight2D
    ├─ Crafts (CraftLayer)       按 PartState 逐件绘制载具与残骸（hull）
-   ├─ Vapour (VapourLayer)      跨音速凝结
-   ├─ Sparks、Shards (Fx)       火花与爆炸碎片
+   ├─ Vapour (VapourLayer)      跨音速凝结环（vapour）
+   ├─ Sparks、Shards (Fx)       火花、火球、再入拉丝与爆炸碎片（spark，加色）
    ├─ Glow (GlowLayer)          再入等离子体与炽热蒙皮（glow，加色）
    ├─ FrontLayer                前云层（cloud 前景参数）、雨、雾、闪电（weather）
-   ├─ MapLayer                  轨道预测线、Ap / Pe、撞击点、载具图标
-   ├─ Hud (CanvasLayer 10)      数据面板、油门、分级燃料、触屏按钮、天气选择、说明、F3 性能信息
+   ├─ MapLayer（主视口）        轨道预测线、Ap / Pe、撞击点、载具图标
+   ├─ Hud（主视口，CanvasLayer 10） 数据面板、油门、分级燃料、触屏按钮、天气选择、说明、F3 性能信息
    └─ SoundBank                 程序化音频
 ```
 
@@ -269,7 +270,8 @@ Main                         载入数据，切换装配间 / 飞行，F12 截�
 - 近景图层（地形、水、发射台、零件、尾焰、粒子）由 CPU 生成相对相机的 `float` 几何，再交给对应着色器着色。
 - 按相机高度的交接（发射台 → 低空 → 云中 → 高空 → 轨道 → 地图）全部是 smoothstep 系数，写在 `Env` 里（`Globe`、`CloudShade`、`Night` 等），各层读同一个系数，没有单独的开关。
 - 行星圆盘边缘严格等于内核地形；向内交给星球固连坐标中的二维大陆场，避免一维剖面扫掠产生的同心环。
-- 调试：`--autotest=shots --hide=Sky,CloudBack,...` 按节点名隐藏图层，用于逐层核对。
+- 粒子（`Fx`）是 MultiMesh 池：每个实例带变换、颜色和自定义数据 `(寿命进度, 种子, 种类, 炽热度)`。烟按种类区分排气、蒸汽和凝结雾丝；火花分圆点和沿速度拉长的拉丝。排气烟按飞过的距离补点，从火焰末端生成，速度接近当地空气；炽热度按 `exp(-age/冷却时间)` 衰减，供着色器画出刚离开火焰的橙红余热。池满时回收最老的粒子。真空中不生成烟。
+- 调试：`--autotest=shots --hide=Sky,CloudBack,...` 按节点名隐藏图层（包括 WorldView 中的节点），用于逐层核对。`--scenes=fxpad,sonic,vacuum` 是不在截图矩阵里的特效近景：起飞烟柱、跨音速凝结环和真空尾焰。
 
 ### 着色器
 
@@ -282,9 +284,11 @@ Main                         载入数据，切换装配间 / 飞行，F12 截�
 | `cloud` | 4、10 | 二维云体、向太阳步进的自阴影、银边、雷暴云内闪光；前后两层共用 |
 | `ground` | 5 | 地形剖面材质（草、土、岩层），按太阳、环境光和雾着色 |
 | `water` | 5 | 波纹、菲涅耳、太阳镜面、天空反射 |
-| `smoke` | 6 | 软粒子，受太阳、环境光和最多 8 个尾焰灯照亮 |
-| `plume` | 7 | 滚动噪声、热核心、稠密大气中的激波节、稀薄大气中的宽钟形；固体更亮更白 |
+| `smoke` | 6 | 噪声卷积的团状烟，按年龄侵蚀；由噪声梯度求法线，环绕漫反射与自阴影，受太阳、环境光和最多 8 个尾焰灯照亮；炽热度画出橙红余热 |
+| `plume` | 7 | 域扭曲噪声、势核、马赫盘与激波节、剪切层、煤油的二次燃烧、固体颗粒闪烁、逐帧轻微闪动；稀薄大气中变成无边界的宽钟形 |
 | `hull` | 8 | 零件法线、漆面 / 金属 / 烧蚀材质，接 2D 光照 |
+| `vapour` | 8 | 跨音速凝结环：以载具半径为单位的条带，激波面锐利，沿气流拉丝消散，按太阳和环境光着色 |
+| `spark` | 9 | 加色：带噪声的火球、拉丝（再入烧蚀、爆炸碎片），亮度乘炽热度 |
 | `glow` | 9 | 加色 HDR：再入等离子体（visual.md 中的 `plasma`）与炽热蒙皮 |
 | `weather` | 10 | 雨线、地面雾、闪电闪光 |
 
