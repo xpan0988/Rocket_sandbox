@@ -34,6 +34,16 @@ public class RecoveryTests
         Assert.Empty(result.State.Destroyed);
     }
     [Fact]
+    public void CapsuleWithLegsValidates()
+    {
+        // Radial mounts sit on the bounding box, so legs on the conical pod do not overlap it or the shield.
+        var b = new Blueprint(Fixture.Catalog()); int pod = b.Add("pod");
+        b.Add("silk", pod, "top", "bottom");
+        b.Add("tile", pod, "bottom");
+        b.Symmetry(pod, "strut", 2);
+        Assert.Empty(b.Validate());
+    }
+    [Fact]
     public void LegsCushion()
     {
         var sim = Drop(7);

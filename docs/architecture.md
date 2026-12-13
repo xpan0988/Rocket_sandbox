@@ -174,7 +174,7 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 
 ### 0.4.1 目录与示例
 
-- 载人舱 `pod` 的 `Geometry` 改为 `Cone`，顶径 1 m、底径 2 m、长 2 m（原为 2 m 等径 `Dome`）。`Width`、`Height`、端口位置和尺寸不变，旧蓝图照常读取；左右径向挂点从 Y=±1 移到锥面中部半径 Y=±0.75。干质量 180 kg、Cd 0.6、Area 1 与耐温 880 K 保持不变。顶端仍为 2 m 标称接口，可以接 2 m 的伞包和鼻锥，外形上会比 1 m 顶面宽。
+- 载人舱 `pod` 的 `Geometry` 改为 `Cone`，顶径 1 m、底径 2 m、长 2 m（原为 2 m 等径 `Dome`）。`Width`、`Height`、端口位置和尺寸不变，旧蓝图照常读取。左右径向挂点仍在包围盒边缘 Y=±1：重叠检查按包围盒计算，挂点内移会让着陆腿与舱体判为重叠。干质量 180 kg、Cd 0.6、Area 1 与耐温 880 K 保持不变。顶端仍为 2 m 标称接口，可以接 2 m 的伞包和鼻锥，外形上会比 1 m 顶面宽。
 - 底朝前再入时，2 m 隔热罩在攻角 10° 以内完全遮住锥形舱（`AirTests.ShieldCoversConicalPod`）。
 - `Blueprint.Stats` 的压心为各零件 `Cd·Area + Lift` 加权的位置，未计遮挡。核对结果：在本内核的受力模型中，侧向力主要来自暴露零件的阻力与尾翼升力，舱体阻力最大，所以这个估算与实际飞行一致。无尾翼的两级示例压心在重心前方，不开 SAS 时数秒内翻转（`StabilityTests.PressureEstimateMatchesFinlessInstability`）。估算公式未改。
 - `data/flights/scaled.json` 与 `real.json` 的两级示例在一级最下方油箱的后侧挂点加了一对尾翼。压心移到重心后方，不开 SAS 时攻角始终保持在 3° 以内（`StabilityTests.ExamplesClimbStablyWithoutSas`），两套脚本仍入轨。
