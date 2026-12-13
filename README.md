@@ -2,19 +2,21 @@
 
 2D 太空火箭沙盒。首发 PC 平台为 Windows 和 macOS，表现层采用 Godot 4 + C#。
 
-**0.5.0-alpha.1 · Forward+ 画面**。在 Windows 和 macOS（Apple 芯片）上可以拼装火箭、手动飞行并进入轨道。表现层换成 Forward+ 2D HDR，加入六个天气预设。V1 尚未完成，详见 [路线图](docs/roadmap.md)。
+**0.5.1-alpha.1 · 画面修整**（内核 0.4.1-alpha.1）。在 Windows 和 macOS（Apple 芯片）上可以拼装火箭、手动飞行并进入轨道。表现层为 Forward+ 2D HDR，六个天气预设的发射时刻由内核决定太阳方向。V1 尚未完成，详见 [路线图](docs/roadmap.md)。
 
-![装配间](docs/screenshots/workshop.png)
+![装配间](docs/screenshots/workshop.jpg)
 
-| 低空爬升（正午） | 破云而出（雨后初晴） |
+| 发射（晴朗黎明） | 雷暴夜发射 |
 |---|---|
-| ![低空](docs/screenshots/low-noon.png) | ![破云](docs/screenshots/break-clearing.png) |
-| **高空助推（晴朗黎明）** | **再入等离子体** |
-| ![高空](docs/screenshots/high-dawn.png) | ![再入](docs/screenshots/reentry-noon.png) |
-| **开伞（正午）** | **整颗行星与轨道（晴朗黎明）** |
-| ![开伞](docs/screenshots/chute-noon.png) | ![行星](docs/screenshots/planet-dawn.png) |
+| ![发射台](docs/screenshots/pad-dawn.jpg) | ![雷暴夜发射](docs/screenshots/pad-storm.jpg) |
+| **破云而出（雨后初晴）** | **高空助推（晴朗黎明）** |
+| ![破云](docs/screenshots/break-clearing.jpg) | ![高空](docs/screenshots/high-dawn.jpg) |
+| **再入等离子体** | **整颗行星与轨道（正午）** |
+| ![再入](docs/screenshots/reentry-noon.jpg) | ![行星](docs/screenshots/planet-noon.jpg) |
+| **开伞（正午）** | **雷暴夜溅落** |
+| ![开伞](docs/screenshots/chute-noon.jpg) | ![溅落](docs/screenshots/splash-storm.jpg) |
 
-截图来自 `--autotest=shots`（macOS，Apple M5，Metal，1600×900，关闭 F3）。全部场景 × 天气预设的矩阵在 [docs/screenshots](docs/screenshots)，文件名为 `场景-预设.png`，说明见 [视觉规范](docs/visual.md) 第 8 节。
+截图来自 `--autotest=shots` 与 `--autotest=editor`（macOS，Apple M5，Metal，1600×900，关闭 F3），转成 JPEG。完整的场景 × 天气预设矩阵不再提交，生成方法见 [视觉规范](docs/visual.md) 第 8 节。
 
 ## 玩游戏
 
@@ -111,7 +113,7 @@ dotnet run --project src/Sim.Demo -c Release -- real
 
 不指定场景时默认使用缩小比例地球。看到 `ORBIT` 且进程退出码为 0 表示试飞脚本已执行完成，前台载具满足稳定滑行条件。控制台和回归测试共用 [飞行脚本](data/flights) 与 [零件目录](data/parts/catalog.json)。
 
-Windows 已执行构建、测试和两套脚本。macOS（Apple M5，.NET SDK 10.0.405）已执行 `dotnet build`、`dotnet test`（50 项通过）、两套 Demo 脚本（均输出 `ORBIT`）和表现层回归（截图矩阵、`lab`、`perf`、`editor`）。macOS 导出包仍未验证。
+Windows 已执行构建、测试和两套脚本（0.4.0 时）。macOS（Apple M5，.NET SDK 10.0.405）在 0.4.1 / 0.5.1 已执行 `dotnet build`、`dotnet test`（72 项通过）、两套 Demo 脚本（均输出 `ORBIT`）和表现层回归（截图矩阵、`perf`、`editor`）。macOS 导出包仍未验证；0.5.1 的 D3D12 与 Windows 上的 Vulkan 未测。
 
 ## 入口
 

@@ -32,7 +32,7 @@
 | V1 天气 | 仅视觉，不影响物理；预留 `atmosphere()` 接口中的风速字段 |
 | 渲染器（0.5） | 从 GL Compatibility 换到 Forward+。比较见下表。Compatibility 没有 2D HDR，泛光只能在 LDR 上做；Mobile 和 Forward+ 都支持 2D HDR、画布泛光、AgX 色调映射、CanvasItem 着色器、2D 灯光和法线贴图，在本机实测画面一致。选 Forward+ 是因为首发平台是桌面，Forward+ 的 HDR 缓冲精度更高、泛光更干净；Mobile 留给将来的移动平台（`rendering_method.mobile` 已设为 mobile）。Windows 默认 Vulkan，也可用 `--rendering-driver d3d12`；macOS 走 Metal。代价：需要支持 Vulkan 1.0 / D3D12 / Metal 的显卡，老集显无法运行 |
 | 视觉规范 | 见 `visual.md`：单一太阳、2D HDR、按高度分层、一组天气参数、每项效果的性能预算 |
-| 发射时刻（视觉） | 内核每次飞行都从 t=0、太阳正对发射场开始，发射场永远是正午。表现层按天气预设把太阳方向旋转一个常数相位，之后仍随时间和自转连续变化。内核提供起始时刻或太阳相位后删除 |
+| 发射时刻（视觉） | 已由内核 0.4.1 的发射时刻取代（0.5.1）：表现层把天气预设的 `LaunchHour` 传给 `Simulation`，画面直接使用 `WorldState.Sun`，表现层的太阳相位已删除。天气仍只影响画面；发射时刻只决定太阳方向，不参与受力 |
 
 ### 渲染器比较（0.5，Godot 4.8）
 

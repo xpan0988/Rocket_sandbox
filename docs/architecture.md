@@ -218,7 +218,7 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 
 - `project.godot`：`renderer/rendering_method="forward_plus"`，`rendering_method.mobile="mobile"`，`viewport/hdr_2d=true`。Windows 默认 Vulkan，可用 `--rendering-driver d3d12` 切换；macOS 走 Metal。
 - 显卡要求：Vulkan 1.0、D3D12 或 Metal。只支持 OpenGL 的老集显无法启动，0.5 不再提供 Compatibility 回退。
-- 全程 2D HDR：只有发光体（太阳、尾焰、等离子体、闪电、城市灯光）输出超过 1.0 的颜色。
+- 全程 2D HDR：只有发光体（太阳、尾焰、等离子体、闪电、信标与泛光灯）输出超过 1.0 的颜色。
 - 世界画在 `Flight` 的子视口 `WorldView`（`SubViewport`，`OwnWorld3D`、2D HDR，尺寸跟随根视口的像素尺寸）里，再由一个 `TextureRect` 贴回主视口。后处理在这个子视口的 `WorldEnvironment`（节点名 `Post`）里：画布背景模式，`BackgroundCanvasMaxLayer = 1`，HDR 阈值 1.0 的泛光（第 1、3、5 级，Softlight 混合），AgX 色调映射。`WorldEnvironment` 作用于所在视口的全部画布层，所以地图和 HUD 留在主视口，不受泛光、色调映射和曝光影响，夜间曝光升高时界面亮度不变。曝光 `Env.Exposure` 随场景亮度缓慢适应，破云和昼夜切换时会短暂过冲。
 - 灯光：一个 `DirectionalLight2D`（太阳）加最多 12 个 `PointLight2D`（尾焰，超出时按推力取最大的几个）。灯光只作用于 `PartArt.LightBit` 层，即零件、装配间零件和受光的烟雾，不照亮天空和地形着色器（它们自己读环境状态着色）。
 - `--autotest=lab` 输出 HDR 阶梯、泛光、色调映射和法线光照的自检图，日志里记录实际的渲染方法、驱动和 API 版本。
@@ -243,11 +243,15 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 
 `Weather`（`src/Visual/Weather.cs`）是六个预设和“随机”。天气只影响画面。装配间顶栏和发射台都可以切换，发射后锁定；随机天气的种子写入日志。
 
-### 太阳相位（临时方案）
+### 发射时刻、夜间与镜头（0.5.1）
 
-内核每次飞行都从 t=0 开始，`WorldState.Sun` 固定为 (1,0)，发射场在经度 0，所以内核状态下发射场永远是正午。表现层用 `Env.LaunchPhase(hour) = (12 − LaunchHour)·π/12` 把太阳方向整体旋转一个常数相位，`LaunchHour` 来自天气预设。之后太阳仍随 `WorldState.Time` 和行星自转连续变化。
-
-内核目前不用太阳做任何物理计算，所以这个相位不影响物理，只影响画面。代价是表现层的太阳和内核的 `Sun` 不再相等：任何以后读 `Sun` 的内核功能（太阳能、热辐射）都会和画面不一致。内核在 `Simulation` 构造或 `Initial` 中提供起始时刻或太阳相位后，删除 `Env.Phase`，直接使用 `WorldState.Sun`。
+- 发射时刻：`Flight` 构造 `Simulation` 时传入当前天气预设的 `LaunchHour`，`Env` 直接用 `WorldState.Sun`。0.5.0 的表现层太阳相位（`Env.Phase`、`Env.LaunchPhase`）已删除。发射台上分级前切换天气，若发射时刻不同，`Flight.SetWeather` 用同一蓝图和起始状态重建模拟；`Flight.Staged` 之后天气锁定，选择框隐藏。
+- 夜间底光与曝光下限：见 [视觉规范](visual.md) 第 2 节第 4 条。`Env.NightFloor` 在天气修正之后加到环境光上；目标曝光只按自然光计算，限制在 `[1, Env.MaxExposure = 4.5]`。
+- 镜头：着陆后默认占屏 0.52（飞行中 0.42）。5 km 以下地面线压到屏幕高度约 74%，避免地面占半屏。伞衣展开时，相机对准“载具与最远伞顶”的中点，缩放上限保证两者都在屏幕高度的 60% 以内（`CameraRig.CanopyCrown`）。
+- 事件提示：左列固定区域（飞行数据面板下方、油门面板上方），新提示在下，半透明深色底、左侧彩色边，按寿命淡出，最多 4 条。不再压在太阳或火箭上。
+- 装配间：顶栏和分级卡片的工具按钮可以换行，右栏内容宽 330 px，1600×900 与 1280×720 下统计和分级完整可见（`--autotest=editor` 两种尺寸各拍一张）。
+- 发射台：甲板与地面齐平，剖面显示地基、模板缝、导流槽槽壁、楔形导流器和两侧支座。近地形剖面分为草皮、表土、黏土、砾石、层状岩石和深层基岩，层间有暗缝，随深度明显变暗。
+- 再入等离子体：每个零件的迎风光斑按零件包围盒在气流方向的投影定大小；激波层（机体到激波线之间）整体填充发光气体，激波位置按投影外形计算。
 
 ### 场景与节点
 
@@ -298,7 +302,7 @@ Main                         载入数据，切换装配间 / 飞行，F12 截�
 |---|---|---|
 | `env.gdshaderinc` | — | 全局参数声明与共用函数（坐标反算、太阳、雾、空气透视） |
 | `sky` | 1 | 近似瑞利 + 米氏散射、日出日落、太阳圆盘、行星阴影、云量变灰、星空 |
-| `planet` | 2 | 球面着色、晨昏线、海洋镜面、夜侧城市灯光、云、大气边缘 |
+| `planet` | 2 | 球面着色、晨昏线、海面反光、大块陆海、云、大气边缘 |
 | `ridge` | 3 | 两层远山剪影，取自放大的内核地形，带空气透视 |
 | `cloud` | 4、10 | 二维云体、向太阳步进的自阴影、银边、雷暴云内闪光；前后两层共用 |
 | `ground` | 5 | 地形剖面材质（草、土、岩层），按太阳、环境光和雾着色 |
@@ -346,5 +350,9 @@ Main                         载入数据，切换装配间 / 飞行，F12 截�
 - Godot 的 C# 导出需要 `game/RocketSandbox.sln`（Godot 只识别 `.sln`）。仓库根的 `RocketSandbox.slnx` 也包含了 game 项目，`dotnet build` 与 `dotnet test` 不依赖 Godot 编辑器。
 - 上节表格中「Godot 联调、表现层手动飞行验收、macOS 实机测试」一行属于内核文档，本次未改动。Windows 联调和手动飞行已完成，macOS 实机仍未验证，详见 [路线图](roadmap.md)。
 - Forward+ 需要 Vulkan、D3D12 或 Metal，没有 OpenGL 回退。macOS 上 Metal 与 Vulkan（MoltenVK）已在 Apple M5 实测，Intel Mac 未测。
-- 太阳相位是表现层的临时方案（见上文），画面上的太阳与 `WorldState.Sun` 不相等。
 - 天气只影响画面：内核里没有风，烟柱和云的漂移不会推动载具。
+- 再入截图场景 `reentry` 开 SAS 只是为了截图。不开 SAS 时返回舱再入会在约 41 km 以下翻滚，这是已知的内核问题，尚未修复（见 [路线图](roadmap.md)）。
+
+### 技术债
+
+- **发光层里渐变 alpha 的图形显示为黑色楔形（未确诊）。** 现象：0.5.0–0.5.1 开发中，再入场景隔热罩前方、等离子体外壳内侧出现边缘锐利的黑色楔形，星星不可见；关掉零件迎风光斑（逐顶点 alpha 从约 0.45 渐变到 0 的三角带）后消失，改成恒定 alpha 后也消失。绕开方法：`GlowLayer` 的迎风光斑改为三角扇，渐隐放在 RGB 里、alpha 固定为 1（加法混合下效果相同）；激波层另用三角扇整体填充。复查时取样楔形内像素为 (1,2,4)，与周围天空相同，即楔形至少部分是“该亮的地方没有光”（隔热罩处受热低于发光阈值、着陆腿把激波推远），不一定是混合错误；但渐变 alpha 与恒定 alpha 的结果差异没有完全解释。可能原因：`glow.gdshader` 用 `blend_add`（直通 alpha，`dst + src·a`），HDR 2D 下逐顶点颜色或 alpha 的处理与预乘假设不一致；试过 `blend_premul_alpha` 且输出 alpha 0，现象不变，已撤回。待在最小复现场景中分别比较直通与预乘混合后确诊。

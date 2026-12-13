@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Rocket Sandbox"
-config/version="0.5.0-alpha.1"
+config/version="0.5.1-alpha.1"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 config/icon="res://icon.svg"
