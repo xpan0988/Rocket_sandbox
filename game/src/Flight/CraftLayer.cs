@@ -242,13 +242,24 @@ public partial class PlumeLayer : Node2D
                 double length = FlameLength(d, power, thin);
                 double L = Math.Min(63.5, length / exit);
                 var origin = part.Pos - axis * (d.Geometry.Length / 2);
+                // The flame stops at the first surface below it (deflector, pad deck or ground): only the strip is
+                // cut, the shader keeps the full-length profile so the visible part does not change shape.
+                double cut = L;
+                var upHere = origin / origin.Length;
+                double down = -exhaust.Dot(upHere);
+                if (down > 0.05)
+                {
+                    double surface = f.World.Pad.SurfaceBelow(origin) ?? (pose.Pos.Length - f.Earth.Radius - pose.S.Height);
+                    double drop = origin.Length - f.Earth.Radius - surface;
+                    cut = Math.Clamp(drop / down / exit, 0, L);
+                }
                 // Strip around the envelope (same profile as the shader, plus margin).
                 const int N = 10;
                 var outer = new Vector2[N + 1]; var inner = new Vector2[N + 1];
                 var uo = new Vector2[N + 1]; var ui = new Vector2[N + 1];
                 for (int i = 0; i <= N; i++)
                 {
-                    double t = (double)i / N, a = t * L;
+                    double t = (double)i / N * cut / L, a = t * L;
                     double w = (1 + thin * (0.8 + 4.5 * thin) * Math.Pow(t, 0.55) + 0.35 * t) * 1.25 + 0.3;
                     outer[i] = v.ToScreen(origin + exhaust * (a * exit) - side * (w * exit));
                     inner[i] = v.ToScreen(origin + exhaust * (a * exit) + side * (w * exit));
@@ -257,7 +268,7 @@ public partial class PlumeLayer : Node2D
                 }
                 float seed = (float)((e.Id * 0.6180339887) % 1.0);
                 var data = new Color((float)power, (float)Math.Clamp(ratio, 0, 1), (solid ? 1 : 0) + 0.49f * seed, (float)(L / 64));
-                Gfx.StripUV(this, outer, inner, uo, ui, data);
+                if (cut > 0.05) Gfx.StripUV(this, outer, inner, uo, ui, data);
 
                 // Light: placed a little downstream; vacuum flames are faint and light little.
                 double energy = power * (solid ? 2.2 : 1.4) * (solid ? 1 : 0.3 + 0.7 * (1 - thin));

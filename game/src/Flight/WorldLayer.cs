@@ -267,6 +267,23 @@ public partial class PadLayer : Node2D
     }
 
     public double HalfWidth => padHalf;
+    double Apron => Math.Max(14, padHalf * 4 + 8);
+    double Trench => padHalf * 0.9;
+    double Floor => -Math.Max(3.5, padHalf * 1.4);
+    /// <summary>Height of the deflector's apex above the surface: the lowest point the exhaust reaches in the trench.</summary>
+    double Apex => Floor + Math.Min(Trench * 0.9, -Floor * 0.6);
+
+    /// <summary>Height (m, above the planet radius) of the first solid surface straight below a world point at the pad:
+    /// the deflector apex over the trench, the deck beside it. Null away from the pad.</summary>
+    public double? SurfaceBelow(Vec p)
+    {
+        double R = f.Earth.Radius;
+        var up = Gfx.Dir(f.Earth.Rotation * f.RenderTime);
+        double along = (p - up * R).Dot(up.Tangent);
+        if (Math.Abs(along) < Trench) return Apex;
+        if (Math.Abs(along) < Apron) return 0;
+        return null;
+    }
 
     public override void _Draw()
     {
@@ -285,12 +302,12 @@ public partial class PadLayer : Node2D
             return new Color(c.R * l.R, c.G * l.G, c.B * l.B, c.A);
         }
         Vector2 P(double along, double height) => v.ToScreen(basePt + side * along + up * height);
-        double w = Math.Max(14, padHalf * 4 + 8);
+        double w = Apron;
         // The pad is cut into the ground (visual.md §4): the deck is flush with the surface, and the cross-section
         // shows its foundation, the flame trench under the vehicle with its deflector, and the mount blocks.
         void Quad(double a0, double h0, double a1, double h1, Color c) => Gfx.Fan(this, new[] { P(a0, h0), P(a1, h0), P(a1, h1), P(a0, h1) }, c);
         var concrete = new Color(0.55f, 0.55f, 0.53f);
-        double trench = padHalf * 0.9, floor = -Math.Max(3.5, padHalf * 1.4), deck = -0.7, footing = floor - 1.0;
+        double trench = Trench, floor = Floor, deck = -0.7, footing = floor - 1.0;
         // Foundation block with a slightly wider footing; the cut face is lit by the ambient only.
         Quad(-w + 1.5, deck, w - 1.5, footing, Lit(concrete * 0.42f, 0.1));
         Quad(-w + 0.8, footing + 0.5, w - 0.8, footing, Lit(concrete * 0.34f, 0.05));
@@ -305,7 +322,7 @@ public partial class PadLayer : Node2D
         Quad(-trench, 0.03, trench, floor, Lit(new Color(0.05f, 0.05f, 0.055f), 0.1));
         Quad(-trench - 0.5, 0.03, -trench, floor, Lit(concrete * 0.75f, 0.3));
         Quad(trench, 0.03, trench + 0.5, floor, Lit(concrete * 0.75f, 0.3));
-        Gfx.Fan(this, new[] { P(-trench, floor), P(trench, floor), P(0, floor + Math.Min(trench * 0.9, -floor * 0.6)) }, Lit(new Color(0.42f, 0.4f, 0.38f), 0.5));
+        Gfx.Fan(this, new[] { P(-trench, floor), P(trench, floor), P(0, Apex) }, Lit(new Color(0.42f, 0.4f, 0.38f), 0.5));
         // Mount blocks either side of the vehicle, and hold-down arms reaching to its base.
         foreach (int sgn in new[] { -1, 1 })
         {
