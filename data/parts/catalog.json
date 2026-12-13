@@ -11,14 +11,14 @@
       "Area": 1,
       "Tolerance": 6,
       "Wheel": 40000,
-      "Geometry": {"Shape":"Dome","Top":2,"Bottom":2,"Length":2,"Exit":0},
+      "Geometry": {"Shape":"Cone","Top":1,"Bottom":2,"Length":2,"Exit":0},
       "MaxTemperature": 880,
       "WaterTolerance": 9,
       "Ports": {
         "top": {"Point":{"X":1,"Y":0},"Angle":0,"Radial":false,"Size":2},
         "bottom": {"Point":{"X":-1,"Y":0},"Angle":3.141592653589793,"Radial":false,"Size":2},
-        "left": {"Point":{"X":0,"Y":-1},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
-        "right": {"Point":{"X":0,"Y":1},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
+        "left": {"Point":{"X":0,"Y":-0.75},"Angle":-1.5707963267948966,"Radial":true,"Size":0.5},
+        "right": {"Point":{"X":0,"Y":0.75},"Angle":1.5707963267948966,"Radial":true,"Size":0.5}
       }
     },
     {
