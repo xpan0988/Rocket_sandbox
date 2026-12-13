@@ -2,19 +2,19 @@
 
 2D 太空火箭沙盒。首发 PC 平台为 Windows 和 macOS，表现层采用 Godot 4 + C#。
 
-**0.3.0-alpha.1 · 首个可玩表现层**。在 Windows 上可以拼装火箭、手动飞行并进入轨道。V1 尚未完成，macOS 实机未验证。详见 [路线图](docs/roadmap.md)。
+**0.5.0-alpha.1 · Forward+ 画面**。在 Windows 和 macOS（Apple 芯片）上可以拼装火箭、手动飞行并进入轨道。表现层换成 Forward+ 2D HDR，加入六个天气预设。V1 尚未完成，详见 [路线图](docs/roadmap.md)。
 
 ![装配间](docs/screenshots/workshop.png)
 
-| 侧挂助推起飞 | 地图：圆化点火时的预测线 |
+| 低空爬升（正午） | 破云而出（雨后初晴） |
 |---|---|
-| ![起飞](docs/screenshots/liftoff.png) | ![地图](docs/screenshots/map.png) |
-| **轨道上（1000× 加速后）** | **再入等离子体** |
-| ![轨道](docs/screenshots/orbit.png) | ![再入](docs/screenshots/reentry.png) |
-| **104 个零件、25 台发动机** | |
-| ![104 个零件](docs/screenshots/hundred-parts.png) | |
+| ![低空](docs/screenshots/low-noon.png) | ![破云](docs/screenshots/break-clearing.png) |
+| **高空助推（晴朗黎明）** | **再入等离子体** |
+| ![高空](docs/screenshots/high-dawn.png) | ![再入](docs/screenshots/reentry-noon.png) |
+| **开伞（正午）** | **整颗行星与轨道（晴朗黎明）** |
+| ![开伞](docs/screenshots/chute-noon.png) | ![行星](docs/screenshots/planet-dawn.png) |
 
-截图来自 `--autotest` 场景，左侧绿色文字是 F3 性能信息。
+截图来自 `--autotest=shots`（macOS，Apple M5，Metal，1600×900，关闭 F3）。全部场景 × 天气预设的矩阵在 [docs/screenshots](docs/screenshots)，文件名为 `场景-预设.png`，说明见 [视觉规范](docs/visual.md) 第 8 节。
 
 ## 玩游戏
 
@@ -23,10 +23,18 @@
 1. 安装 [.NET 10 SDK](https://dotnet.microsoft.com/download)。Godot 4.8 的 C# 包只支持 `net10.0`，模拟内核本身仍是 `net8.0`。
 2. 下载 **Godot 4.8-stable .NET 版**（不是标准版），来自 [godotengine.org](https://godotengine.org/download) 或 [GitHub Releases](https://github.com/godotengine/godot/releases/tag/4.8-stable)：
    - Windows：`Godot_v4.8-stable_mono_win64.zip`
-   - macOS：`Godot_v4.8-stable_mono_macos.universal.zip`
+   - macOS：Apple 芯片用 `Godot_v4.8-stable_mono_macos.arm64.zip`，Intel 用 `Godot_v4.8-stable_mono_macos.x86_64.zip`（4.8 起不再提供 universal 包）
 3. 要导出时，再下载同一版本的 `Godot_v4.8-stable_mono_export_templates.tpz`，在编辑器中用「编辑器 → 管理导出模板 → 从文件安装」安装。
 
 开发时使用的版本是 `4.8.stable.mono.official.6b1d9928d`。
+
+### 显卡要求
+
+0.5 起表现层使用 **Forward+** 渲染器（2D HDR、泛光、AgX 色调映射、2D 法线光照），不再使用 GL Compatibility：
+
+- Windows：支持 Vulkan 1.0 或 Direct3D 12 的显卡。默认 Vulkan，可加 `--rendering-driver d3d12` 切换。
+- macOS：Apple 芯片 Mac 默认走 Metal，也可用 `--rendering-driver vulkan`（MoltenVK，随 Godot 官方包提供）。Apple M5 上两种驱动均已实测；Intel Mac 未测试。
+- 只支持 OpenGL 的老显卡和老集显无法启动，没有回退模式。
 
 ### 运行
 
@@ -82,7 +90,13 @@ godot --path game --export-release "macOS" export/macos/RocketSandbox.zip
 godot --path game -- --autotest=orbit --out=<目录>
 ```
 
-场景包括 `orbit`（示例火箭脚本入轨后 1000× 滑行）、`perf`（104 个零件）、`twr`（推重比 0.6 / 1.13 / 2.24）、`editor`、`warp`、`reentry`、`smoke`。它们使用和玩家相同的命令接口，但不能代替手动飞行。
+场景包括 `orbit`（示例火箭脚本入轨后 1000× 滑行）、`perf`（104 个零件）、`twr`（推重比 0.6 / 1.13 / 2.24）、`editor`、`warp`、`reentry`、`smoke`、`hover`、`lab`（渲染器自检）和 `shots`（截图矩阵，见 [视觉规范](docs/visual.md) 第 8 节）。单次飞行的场景可加 `--weather=<预设>` 指定天气，例如雷暴夜下的性能测试：
+
+```sh
+godot --path game --rendering-driver vulkan -- --autotest=perf --weather=storm --out=<目录>
+```
+
+天气预设 ID：`dawn`、`noon`、`overcast`、`storm`、`fog`、`clearing`。它们使用和玩家相同的命令接口，但不能代替手动飞行。
 
 ## 模拟内核
 
@@ -97,7 +111,7 @@ dotnet run --project src/Sim.Demo -c Release -- real
 
 不指定场景时默认使用缩小比例地球。看到 `ORBIT` 且进程退出码为 0 表示试飞脚本已执行完成，前台载具满足稳定滑行条件。控制台和回归测试共用 [飞行脚本](data/flights) 与 [零件目录](data/parts/catalog.json)。
 
-Windows 已执行构建、测试和两套脚本。Demo 和测试项目已从 Windows 交叉构建到 osx-arm64 与 osx-x64。macOS 实机待验证。
+Windows 已执行构建、测试和两套脚本。macOS（Apple M5，.NET SDK 10.0.405）已执行 `dotnet build`、`dotnet test`（50 项通过）、两套 Demo 脚本（均输出 `ORBIT`）和表现层回归（截图矩阵、`lab`、`perf`、`editor`）。macOS 导出包仍未验证。
 
 ## 入口
 

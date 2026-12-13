@@ -43,7 +43,7 @@
 | CanvasItem 着色器、全局着色器参数 | 支持 | 支持 | 支持 |
 | 2D 灯光 + 法线（含 `DrawSetTransform` 旋转） | 支持 | 支持（实测） | 支持（实测） |
 | Windows | OpenGL 3.3 | Vulkan / D3D12 | Vulkan / D3D12（均实测启动） |
-| macOS | OpenGL（已弃用） | Metal | Metal（未实测） |
+| macOS | OpenGL（已弃用） | Metal | Metal / Vulkan（MoltenVK），Apple M5 实测 |
 
 ## 推迟（有明确的决定时点）
 

@@ -191,29 +191,102 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 
 ## 表现层（game/）
 
-0.3.0-alpha.1 起，`game/` 是 Godot 4.8 .NET 项目（`Godot.NET.Sdk/4.8.0`，`net10.0`，GL Compatibility 渲染器）。它只引用 [Sim.csproj](../src/Sim/Sim.csproj)，通过 `Submit(Command)` 写入，通过 `Advance()`、`State`、`Frame`、`Predict()`、`TerrainHeight()` 以及 `Blueprint` 的公开方法读取。没有反射，不访问 `internal` 成员，也不复制物理公式。所有图形由代码绘制，没有外部美术资源。
+`game/` 是 Godot 4.8 .NET 项目（`Godot.NET.Sdk/4.8.0`，`net10.0`）。它只引用 [Sim.csproj](../src/Sim/Sim.csproj)，通过 `Submit(Command)` 写入，通过 `Advance()`、`State`、`Frame`、`Predict()`、`TerrainHeight()`、`SurfaceAt()` 以及 `Blueprint` 和目录 `Geometry` 的公开成员读取。没有反射，不访问 `internal` 成员，也不复制物理公式。所有图形由代码和着色器生成，没有外部美术资源。画面规则、色板、天气参数和性能预算见 [visual.md](visual.md)，本节只描述实现结构。
+
+### 渲染器
+
+0.5 起使用 **Forward+**（0.3 为 GL Compatibility，决策与比较见 [decisions.md](decisions.md)）。
+
+- `project.godot`：`renderer/rendering_method="forward_plus"`，`rendering_method.mobile="mobile"`，`viewport/hdr_2d=true`。Windows 默认 Vulkan，可用 `--rendering-driver d3d12` 切换；macOS 走 Metal。
+- 显卡要求：Vulkan 1.0、D3D12 或 Metal。只支持 OpenGL 的老集显无法启动，0.5 不再提供 Compatibility 回退。
+- 全程 2D HDR：只有发光体（太阳、尾焰、等离子体、闪电、城市灯光）输出超过 1.0 的颜色。
+- 后处理在每个 `Flight` 的 `WorldEnvironment`（节点名 `Post`）里：画布背景模式，`BackgroundCanvasMaxLayer = 1`，HDR 阈值 1.0 的泛光（第 1、3、5 级，Softlight 混合），AgX 色调映射。界面在 CanvasLayer 10，不参与泛光和色调映射。曝光 `Env.Exposure` 随场景亮度缓慢适应，破云和昼夜切换时会短暂过冲。
+- 灯光：一个 `DirectionalLight2D`（太阳）加最多 12 个 `PointLight2D`（尾焰，超出时按推力取最大的几个）。灯光只作用于 `PartArt.LightBit` 层，即零件、装配间零件和受光的烟雾，不照亮天空和地形着色器（它们自己读环境状态着色）。
+- `--autotest=lab` 输出 HDR 阶梯、泛光、色调映射和法线光照的自检图，日志里记录实际的渲染方法、驱动和 API 版本。
+
+### 环境状态
+
+`src/Visual/Env.cs` 是每个飞行唯一的环境状态。每帧在插值之后由 `Env.Update` 计算一次，再写入 `project.godot` 中声明的全局着色器参数。所有着色器通过 `shaders/env.gdshaderinc` 读取同一份数据，CPU 绘制的图层（地形剖面、发射台、烟雾、零件）读 `Flight.Env` 的同名字段，所以太阳、云量和雾在各层之间不会对不上。
+
+| 全局参数 | 内容 |
+|---|---|
+| `env_view` | 相机屏幕中心（px）、每米像素、视图“上”的世界角 |
+| `env_cam` | 相机高度、当地“上”与屏幕“上”的夹角、星球固连经度偏移、沿轨云坐标 |
+| `env_planet` | 半径、标高 H、大气层顶高度、地形振幅 |
+| `env_disc` | 行星圆盘屏幕圆心与半径、`Globe`（剖面 → 圆盘的交接系数） |
+| `env_sun` | 太阳相对屏幕“上”的角度、焦点处太阳高度余弦、太阳屏幕方向 |
+| `env_sun_color` | 焦点处直射光（HDR），`a` 为云的透射 `CloudShade` |
+| `env_ambient` | 天空环境光颜色，`a` 为相机处夜间系数 |
+| `env_cloud` | 云量、云底、云厚（已按 H 缩放）、雾 |
+| `env_weather` | 霾、雨、闪电闪光、风 |
+| `env_time` | 模拟时间、真实时间、星球种子、高度比例 H / 8.5 km |
+| `env_tint` | 天气光色修正与光强修正 |
+
+`Weather`（`src/Visual/Weather.cs`）是六个预设和“随机”。天气只影响画面。装配间顶栏和发射台都可以切换，发射后锁定；随机天气的种子写入日志。
+
+### 太阳相位（临时方案）
+
+内核每次飞行都从 t=0 开始，`WorldState.Sun` 固定为 (1,0)，发射场在经度 0，所以内核状态下发射场永远是正午。表现层用 `Env.LaunchPhase(hour) = (12 − LaunchHour)·π/12` 把太阳方向整体旋转一个常数相位，`LaunchHour` 来自天气预设。之后太阳仍随 `WorldState.Time` 和行星自转连续变化。
+
+内核目前不用太阳做任何物理计算，所以这个相位不影响物理，只影响画面。代价是表现层的太阳和内核的 `Sun` 不再相等：任何以后读 `Sun` 的内核功能（太阳能、热辐射）都会和画面不一致。内核在 `Simulation` 构造或 `Initial` 中提供起始时刻或太阳相位后，删除 `Env.Phase`，直接使用 `WorldState.Sun`。
 
 ### 场景与节点
 
-`scenes/Main.tscn` 只挂一个 `Main` 节点，其余节点都在代码中创建。
+`scenes/Main.tscn` 只挂一个 `Main` 节点，其余节点都在代码中创建。子节点的添加顺序就是绘制顺序（从后往前），与 visual.md 第 4 节的图层表一一对应。
 
 ```
-Main                      载入数据，切换装配间 / 飞行，F12 截图
-├─ Workshop (Control)     零件栏、BuildCanvas、统计、StagePanel、保存与打开
-└─ Flight (Node2D)        持有 Simulation，每帧推进并分发事件
-   ├─ WorldLayer          天空、星空、视差雾带、星球 LOD 地形与晨昏线、发射塔、云
-   ├─ Fx                  烟、蒸汽、尾迹、爆炸碎片（MultiMesh 粒子池）
-   ├─ PlumeLayer          尾焰（随环境压强变宽）
-   ├─ CraftLayer          按 PartState 逐件绘制载具与残骸
-   ├─ GlowLayer           再入等离子体（加色混合）
-   ├─ CloudFront          最低云层与雨，盖在火箭前面
-   ├─ MapLayer            轨道预测线、Ap / Pe 标记、撞击点、载具图标
-   ├─ CameraRig           连续缩放、跟随、推背滞后与震动
-   ├─ SoundBank           程序化音频
-   └─ Hud (CanvasLayer)   数据面板、油门、分级燃料、触屏按钮、提示、说明
+Main                         载入数据，切换装配间 / 飞行，F12 截图，持有当前天气
+├─ Workshop (Control)        零件栏、BuildCanvas、统计、StagePanel、天气选择、保存与打开
+└─ Flight (Node)             持有 Simulation 与 Env，每帧推进、插值并分发事件
+   ├─ Post (WorldEnvironment)   泛光与 AgX 色调映射
+   ├─ Sun (DirectionalLight2D)  太阳，只照亮 LightBit 层
+   ├─ WorldLayer                1–6 层
+   │  ├─ Sky                    sky 着色器
+   │  ├─ Planet                 planet 着色器
+   │  ├─ Ridge0、Ridge1         ridge 着色器，两层远山
+   │  ├─ CloudBack              cloud 着色器，后云层
+   │  ├─ TerrainLayer           近地形剖面（ground）与水面（water），CPU 条带
+   │  └─ PadLayer               发射台与塔架
+   ├─ Smoke (Fx)                烟、蒸汽、尾迹（MultiMesh，smoke 着色器）
+   ├─ Plumes (PlumeLayer)       尾焰条带（plume）与最多 12 个 PointLight2D
+   ├─ Crafts (CraftLayer)       按 PartState 逐件绘制载具与残骸（hull）
+   ├─ Vapour (VapourLayer)      跨音速凝结
+   ├─ Sparks、Shards (Fx)       火花与爆炸碎片
+   ├─ Glow (GlowLayer)          再入等离子体与炽热蒙皮（glow，加色）
+   ├─ FrontLayer                前云层（cloud 前景参数）、雨、雾、闪电（weather）
+   ├─ MapLayer                  轨道预测线、Ap / Pe、撞击点、载具图标
+   ├─ Hud (CanvasLayer 10)      数据面板、油门、分级燃料、触屏按钮、天气选择、说明、F3 性能信息
+   └─ SoundBank                 程序化音频
 ```
 
-`src/Core` 放共用工具：`View`（坐标换算）、`Gfx`（三角扇、条带）、`PartArt`（零件形状）、`UiKit`（主题与大按钮）、`Fmt`（单位格式）、`Controls`（输入映射）、`GameData`（数据读取）。`src/Debug/AutoTest.cs` 是命令行回归脚本，见 README。
+`CameraRig` 和 `Pose` 是普通类，不是节点：前者负责连续缩放、跟随、推背滞后与震动，后者保存插值后的零件位姿。
+
+`src/Core` 放共用工具：`View`（坐标换算）、`Gfx`（三角扇、条带）、`PartArt`（按目录 `Geometry` 生成零件外形、法线和材质 UV）、`UiKit`（主题与大按钮）、`Fmt`（单位格式）、`Controls`（输入映射）、`GameData`（数据读取）。`src/Visual` 放 `Env` 和 `Weather`。`src/Debug` 放 `AutoTest`（命令行回归与截图矩阵，见 README）和 `RenderLab`（渲染器自检）。
+
+### 图层系统
+
+- 全屏图层（天空、行星圆盘、远山、云、天气）都是 `ShaderRect`：一个铺满视口的 `ColorRect`，材质为 `res://shaders/<名字>.gdshader`，只读全局参数和少量 uniform。它们不随相机移动，世界位置由着色器从 `env_view`、`env_cam` 反算。
+- 近景图层（地形、水、发射台、零件、尾焰、粒子）由 CPU 生成相对相机的 `float` 几何，再交给对应着色器着色。
+- 按相机高度的交接（发射台 → 低空 → 云中 → 高空 → 轨道 → 地图）全部是 smoothstep 系数，写在 `Env` 里（`Globe`、`CloudShade`、`Night` 等），各层读同一个系数，没有单独的开关。
+- 行星圆盘边缘严格等于内核地形；向内交给星球固连坐标中的二维大陆场，避免一维剖面扫掠产生的同心环。
+- 调试：`--autotest=shots --hide=Sky,CloudBack,...` 按节点名隐藏图层，用于逐层核对。
+
+### 着色器
+
+| 文件 | 图层 | 作用 |
+|---|---|---|
+| `env.gdshaderinc` | — | 全局参数声明与共用函数（坐标反算、太阳、雾、空气透视） |
+| `sky` | 1 | 近似瑞利 + 米氏散射、日出日落、太阳圆盘、行星阴影、云量变灰、星空 |
+| `planet` | 2 | 球面着色、晨昏线、海洋镜面、夜侧城市灯光、云、大气边缘 |
+| `ridge` | 3 | 两层远山剪影，取自放大的内核地形，带空气透视 |
+| `cloud` | 4、10 | 二维云体、向太阳步进的自阴影、银边、雷暴云内闪光；前后两层共用 |
+| `ground` | 5 | 地形剖面材质（草、土、岩层），按太阳、环境光和雾着色 |
+| `water` | 5 | 波纹、菲涅耳、太阳镜面、天空反射 |
+| `smoke` | 6 | 软粒子，受太阳、环境光和最多 8 个尾焰灯照亮 |
+| `plume` | 7 | 滚动噪声、热核心、稠密大气中的激波节、稀薄大气中的宽钟形；固体更亮更白 |
+| `hull` | 8 | 零件法线、漆面 / 金属 / 烧蚀材质，接 2D 光照 |
+| `glow` | 9 | 加色 HDR：再入等离子体（visual.md 中的 `plasma`）与炽热蒙皮 |
+| `weather` | 10 | 雨线、地面雾、闪电闪光 |
 
 ### 模拟循环与插值
 
@@ -249,3 +322,6 @@ Main                      载入数据，切换装配间 / 飞行，F12 截图
 - Godot 4.8 在本机 `--headless` 下执行 `--export-release` 或 `--import` 会段错误，带窗口执行正常（见 README）。
 - Godot 的 C# 导出需要 `game/RocketSandbox.sln`（Godot 只识别 `.sln`）。仓库根的 `RocketSandbox.slnx` 也包含了 game 项目，`dotnet build` 与 `dotnet test` 不依赖 Godot 编辑器。
 - 上节表格中「Godot 联调、表现层手动飞行验收、macOS 实机测试」一行属于内核文档，本次未改动。Windows 联调和手动飞行已完成，macOS 实机仍未验证，详见 [路线图](roadmap.md)。
+- Forward+ 需要 Vulkan、D3D12 或 Metal，没有 OpenGL 回退。macOS 上 Metal 与 Vulkan（MoltenVK）已在 Apple M5 实测，Intel Mac 未测。
+- 太阳相位是表现层的临时方案（见上文），画面上的太阳与 `WorldState.Sun` 不相等。
+- 天气只影响画面：内核里没有风，烟柱和云的漂移不会推动载具。
