@@ -141,6 +141,16 @@ public static class UiKit
         return l;
     }
 
+    /// <summary>A compact translucent strip for transient messages.</summary>
+    public static StyleBoxFlat ToastBox(Color accent)
+    {
+        var s = Box(new Color(0.04f, 0.05f, 0.07f, 0.72f), new Color(accent.R, accent.G, accent.B, 0.0f), 8, 0, 5);
+        s.BorderWidthLeft = 3;
+        s.BorderColor = accent;
+        s.ContentMarginLeft = 12;
+        return s;
+    }
+
     public static PanelContainer PanelBox(Control child)
     {
         var p = new PanelContainer();

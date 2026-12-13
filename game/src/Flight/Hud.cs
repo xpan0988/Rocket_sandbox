@@ -48,12 +48,13 @@ public partial class Hud : CanvasLayer
         orbit.Item1.AddChild(warpLabel);
         Place(orbit.Item2, Control.LayoutPreset.TopRight, new Vector2(-12, 12));
 
-        // Toasts (top-centre)
-        toasts = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Begin };
-        toasts.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-        toasts.Position = new Vector2(-330, 16);
-        toasts.Size = new Vector2(660, 200);
+        // Event messages: a fixed strip in the left column, under the flight data and above the throttle, so they
+        // never cover the vessel (screen centre) or the sun (the sky dome); newest at the bottom, each fades out.
+        toasts = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        toasts.AddThemeConstantOverride("separation", 6);
+        toasts.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
         root.AddChild(toasts);
+        dataPanel = data.Item2;
 
         // Throttle and fuel (bottom-left)
         var left = new VBoxContainer();
@@ -76,7 +77,8 @@ public partial class Hud : CanvasLayer
         fuel = new FuelBars(f) { CustomMinimumSize = new Vector2(150, 210) };
         row.AddChild(fuel);
         left.AddChild(row);
-        Place(UiKit.PanelBox(left), Control.LayoutPreset.BottomLeft, new Vector2(12, -12));
+        throttlePanel = UiKit.PanelBox(left);
+        Place(throttlePanel, Control.LayoutPreset.BottomLeft, new Vector2(12, -12));
 
         // Controls (bottom-centre)
         var ctl = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -228,22 +230,29 @@ public partial class Hud : CanvasLayer
     {
         GD.Print($"[toast t={f.Curr.Time:0.0}] {text}");
         if (toasts == null) return;
-        var l = UiKit.Label(text, 24, color);
-        l.HorizontalAlignment = HorizontalAlignment.Center;
-        l.AddThemeConstantOverride("outline_size", 7);
-        l.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.75f));
-        l.SetMeta("life", seconds);
-        toasts.AddChild(l);
+        var l = UiKit.Label(text, 18, color);
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", UiKit.ToastBox(color));
+        box.AddChild(l);
+        box.SetMeta("life", seconds);
+        toasts.AddChild(box);
         while (toasts.GetChildCount() > 4) { var old = toasts.GetChild(0); toasts.RemoveChild(old); old.QueueFree(); }
     }
 
     OptionButton weatherPick = null!;
+    Control dataPanel = null!, throttlePanel = null!;
 
     public void Refresh(double delta)
     {
-        weatherPick.Visible = !f.Launched;
+        weatherPick.Visible = !f.Staged;
+        // Keep the message strip between the data panel and the throttle panel at any window size.
+        float top = dataPanel.Position.Y + dataPanel.Size.Y + 10;
+        float bottom = throttlePanel.Position.Y - 10;
+        toasts.Position = new Vector2(12, top);
+        toasts.Size = new Vector2(Math.Max(dataPanel.Size.X, 320), Math.Max(60, bottom - top));
         foreach (var c in toasts.GetChildren())
-            if (c is Label l)
+            if (c is PanelContainer l)
             {
                 double life = (double)l.GetMeta("life") - delta;
                 l.SetMeta("life", life);
