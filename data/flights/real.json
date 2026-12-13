@@ -73,6 +73,20 @@
         "Parent": 4,
         "Socket": "bottom",
         "Plug": "top"
+      },
+      {
+        "Id": 11,
+        "Type": "fin",
+        "Parent": 8,
+        "Socket": "leftB",
+        "Plug": "right"
+      },
+      {
+        "Id": 12,
+        "Type": "fin",
+        "Parent": 8,
+        "Socket": "rightB",
+        "Plug": "left"
       }
     ]
   },
