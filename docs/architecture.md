@@ -1,6 +1,6 @@
 # 架构
 
-本文档描述技术架构。已实现接口对应 0.4.0-alpha.1，文末列出尚未验收的目标。
+本文档描述技术架构。已实现接口对应内核 0.4.1-alpha.1，文末列出尚未验收的目标。
 
 ## 总体原则
 
@@ -151,7 +151,7 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 | Deploy | 指定降落伞零件 ID，0 表示当前载具所有伞。大气中进入半开，再全开，或超限失效 |
 | Jettison | 指定整流罩零件 ID，0 表示首个完整整流罩 |
 
-- WorldState 给出 Time、Warp、Focus、Sun、Earth、CanWarp、Vessels 和 Destroyed。Sun 是固定惯性方向。Focus 为 0 时可无载具。分离后用 ID 追踪，不能依赖列表下标。
+- WorldState 给出 Time、Warp、Focus、Sun、Earth、CanWarp、Vessels 和 Destroyed。Sun 是固定惯性方向，由发射时刻决定（见下文「0.4.1 发射时刻」）。Focus 为 0 时可无载具。分离后用 ID 追踪，不能依赖列表下标。
 - VesselState 给出质心 Position、Velocity、Acceleration、Angle、AngularVelocity、Mass、局部 Center、Inertia、Landed、质心相对地形 Height、相对地表 Vertical 和 Horizontal、Air、DynamicPressure、Mach、Heating、Orbit、控制量与 NextStage。Heating 为动压乘相对空速，真空 Mach 记为 0。Engines 含 ID、油门、推力、点火、摆角，Parts 含 ID、类型、世界位置、角度、燃料和存在状态。已摧毁零件保留在全局 Destroyed。
 - Precision.Foreground 逐零件计算推力、跨音速阻力、法向力和力矩。用接触点的法向和摩擦冲量改变平移与旋转，着陆腿外侧足点有缓冲行程。支撑跨过重心投影且低速持续约四分之一秒后进入静止，可再起飞。超限零件移除，分开的子树继承各自质心速度。未模拟柔性关节、轮式滑行或载具间碰撞。
 - Precision.Ballistic 使用简化弹道与阻力，后台也按接触耐受判定，固体燃烧时保留施力和力矩。Precision.Rails 按开普勒椭圆推进。后台再入时恢复弹道计算，近径向退化轨道回退到数值推进。高速上轨时姿态按角速度自由演化。
@@ -159,6 +159,25 @@ Submit 接受 Command(ActionKind, Value)，下一物理步边界按提交次序�
 - Predict(limit:6000,samples:256) 返回前台预测 Points、Impact 和 Truncated。液体按立即关机处理，固体继续消耗。无固体燃烧时，大气外沿瞬时二体曲线采样，未拼接再入阻力。大气内将当前姿态、投影和伞状态合并为一个等效阻力面积，按 0.02 至 0.2 秒自适应步长积分，近地和高阻力时缩步。limit 仍以 0.02 秒为预算单位。不会预测翻滚、升力、未来开伞、结构损毁或后续分级。
 - Signal 带 Time、Kind、CraftId、PartId 和 Value。点火与关机按发动机发出。Split 的 Value 为新载具 ID。MaxQ 记录一次大气段内首次明显回落前的峰值，Value 单位 Pa，不能预知后续再点火的更大峰值。Rejected 表示无法执行的分级、切换或加速。
 - FlightScript 与 Demo 共用 data/flights 中的 JSON，详见 [试飞说明](trial.txt)。确定性回归在同一运行时比较事件和快照，跨 CPU 与系统的数学函数逐位一致性尚未验证。
+
+### 0.4.1 发射时刻
+
+`new Simulation(earth, blueprint, start = null, launchHour = 12)`。`launchHour` 是 t=0 时发射场（星球固连经度 0，惯性系 +X）的当地太阳时，取值 [0, 24)，越界或非有限值抛 `ArgumentOutOfRangeException`。
+
+- `Simulation.SunFor(hour)` 返回该发射时刻的惯性太阳方向：相位 φ = (12 − hour)·π/12，`Sun = (cos φ, sin φ)`。正午为 (1,0)，与 0.4.0 逐位相同。
+- `Simulation.Sun` 与 `LaunchHour` 是只读属性，`WorldState.Sun` 等于 `Simulation.Sun`，整次飞行保持不变。星球按 `Earth.Rotation` 自转，地面上一点的当地太阳时随之推进：经过 1/4 自转周期，发射场从 `launchHour` 变为 `launchHour + 6`。
+- `Simulation.LocalHour(position)` 返回惯性位置正下方的当地太阳时（小时，[0, 24)）。当地太阳高度为 `asin(up · Sun)`，其中 `up` 为该点的单位地心方向。
+- 飞行脚本 JSON 顶层可选 `LaunchHour`（缺省 12），`FlightScript` 把它传给 `Simulation`。
+- 太阳不参与任何受力计算；不同发射时刻下载具状态与事件逐位相同（`SunTests.SunDoesNotChangePhysics`）。
+
+**迁移**：源码兼容，新参数有默认值，不传即为正午。`Simulation` 构造函数多了一个可选参数，直接以二进制引用旧 Sim.dll 的程序需要重新编译。表现层应删除自己的太阳相位，改为构造时传入天气预设的发射时刻，并直接使用 `WorldState.Sun`。
+
+### 0.4.1 目录与示例
+
+- 载人舱 `pod` 的 `Geometry` 改为 `Cone`，顶径 1 m、底径 2 m、长 2 m（原为 2 m 等径 `Dome`）。`Width`、`Height`、端口位置和尺寸不变，旧蓝图照常读取；左右径向挂点从 Y=±1 移到锥面中部半径 Y=±0.75。干质量 180 kg、Cd 0.6、Area 1 与耐温 880 K 保持不变。顶端仍为 2 m 标称接口，可以接 2 m 的伞包和鼻锥，外形上会比 1 m 顶面宽。
+- 底朝前再入时，2 m 隔热罩在攻角 10° 以内完全遮住锥形舱（`AirTests.ShieldCoversConicalPod`）。
+- `Blueprint.Stats` 的压心为各零件 `Cd·Area + Lift` 加权的位置，未计遮挡。核对结果：在本内核的受力模型中，侧向力主要来自暴露零件的阻力与尾翼升力，舱体阻力最大，所以这个估算与实际飞行一致。无尾翼的两级示例压心在重心前方，不开 SAS 时数秒内翻转（`StabilityTests.PressureEstimateMatchesFinlessInstability`）。估算公式未改。
+- `data/flights/scaled.json` 与 `real.json` 的两级示例在一级最下方油箱的后侧挂点加了一对尾翼。压心移到重心后方，不开 SAS 时攻角始终保持在 3° 以内（`StabilityTests.ExamplesClimbStablyWithoutSas`），两套脚本仍入轨。
 
 ### 0.4 状态、事件和预测预算
 
