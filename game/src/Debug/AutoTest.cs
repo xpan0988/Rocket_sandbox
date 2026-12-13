@@ -66,6 +66,8 @@ public partial class AutoTest : Node
         string path = Path.Combine(outDir, name + ".png");
         img.SavePng(path);
         Log("screenshot " + path);
+        if (main.CurrentFlight is { } cf)
+            Log($"  env: hour {cf.Env.LocalHour:0.0} exposure {cf.Env.Exposure:0.00} ambient {cf.Env.Ambient.R:0.000}/{cf.Env.Ambient.G:0.000}/{cf.Env.Ambient.B:0.000} sun {cf.Env.SunColor.R:0.00} flash {cf.Env.Flash:0.00}");
         await Frames(2);
         sampling = was;
     }
@@ -137,9 +139,8 @@ public partial class AutoTest : Node
             case "pad":
                 f = Start(booster);
                 await Frames(20);
-                Zoom(f, f.Screen.Y * 0.5 / 60);
                 f.Stage();
-                await Seconds(0.9);
+                await Seconds(0.45);
                 await Shot(name);
                 break;
             case "low":
@@ -252,9 +253,12 @@ public partial class AutoTest : Node
                 var vel = new Vec(-900, 2700);
                 f = Start(recovery, new Initial(new Vec(r, 0), vel, Math.Atan2(vel.Y, vel.X) + Math.PI));
                 await Frames(5);
+                // The capsule is not statically stable shield-first in the kernel (it tumbles below ~41 km without
+                // help), so the scene flies it with SAS on, as a player would, and shoots in the peak-heating band.
+                f.ToggleSas();
                 f.SetWarp(4);
                 var end = clock.Elapsed.TotalSeconds + 60;
-                while (clock.Elapsed.TotalSeconds < end && (f.FocusState?.Height ?? 0) > 31000) await Frames(1);
+                while (clock.Elapsed.TotalSeconds < end && (f.FocusState?.Height ?? 0) > 33000) await Frames(1);
                 f.SetWarp(1);
                 await Seconds(0.6);
                 Log($"{name}: h={f.FocusState?.Height:0} heating {f.FocusState?.Heating:0.0e0}");
@@ -412,6 +416,13 @@ public partial class AutoTest : Node
         main.Workshop.LoadExample(1);
         await Seconds(0.5);
         await Shot("workshop-two-stage");
+        // Smallest supported window: every column must still fit.
+        var size = DisplayServer.WindowGetSize();
+        DisplayServer.WindowSetSize(new Vector2I(1280, 720));
+        await Seconds(0.8);
+        await Shot("workshop-1280");
+        DisplayServer.WindowSetSize(size);
+        await Seconds(0.5);
     }
 
     async Task Orbit()
