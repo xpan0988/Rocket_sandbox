@@ -11,6 +11,27 @@ public sealed partial class Simulation
 {
     public const double Step = .02;
     public Planet Earth { get; }
+    /// <summary>Local solar time at the launch site (longitude 0) at t = 0, in hours [0, 24). Default 12 (noon).</summary>
+    public double LaunchHour { get; }
+    /// <summary>Fixed inertial sun direction. The launch site starts on +X and turns with the planet.</summary>
+    public Vec Sun { get; }
+    /// <summary>Inertial sun direction for a launch at <paramref name="hour"/> local solar time.
+    /// Noon puts the sun on +X; an earlier hour turns it ahead of the site in the rotation direction,
+    /// so the site reaches it (noon) after (12 − hour) / 24 of a rotation.</summary>
+    public static Vec SunFor(double hour)
+    {
+        if (!double.IsFinite(hour) || hour < 0 || hour >= 24) throw new ArgumentOutOfRangeException(nameof(hour));
+        double phase = (12 - hour) * Math.PI / 12;
+        return phase == 0 ? new(1, 0) : new(Math.Cos(phase), Math.Sin(phase));
+    }
+    /// <summary>Local solar time (hours, [0, 24)) below an inertial <paramref name="position"/>.
+    /// For a point fixed on the planet, pass its current inertial position; the hour then advances with rotation.</summary>
+    public double LocalHour(Vec position)
+    {
+        double hour = 12 + (Math.Atan2(position.Y, position.X) - Math.Atan2(Sun.Y, Sun.X)) * 12 / Math.PI;
+        hour %= 24;
+        return hour < 0 ? hour + 24 : hour;
+    }
     public double Time { get; private set; }
     public int Warp { get; private set; } = 1;
     public int Focus { get; private set; } = 1;
@@ -20,8 +41,10 @@ public sealed partial class Simulation
     readonly List<Signal> events = [];
     Craft? Active => fleet.Find(b => b.Id == Focus);
     public Initial? Motion => Active is { } b ? new(b.R, b.V, b.Angle, b.Spin) : null;
-    public Simulation(Planet earth, Blueprint blueprint, Initial? start = null)
+    public Simulation(Planet earth, Blueprint blueprint, Initial? start = null, double launchHour = 12)
     {
+        Sun = SunFor(launchHour);
+        LaunchHour = launchHour;
         if (!(earth.Radius > 0 && earth.SurfaceGravity > 0 && earth.Sound > 0 && earth.ScaleHeight > 0 && earth.AtmosphereHeight >= 0 && earth.Density >= 0 && earth.Pressure >= 0 && earth.Terrain >= 0)) throw new ArgumentException("Invalid planet");
         Earth = earth;
         var errors = blueprint.Validate();

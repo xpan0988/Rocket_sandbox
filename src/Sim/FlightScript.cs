@@ -26,7 +26,7 @@ public sealed record Instruction(Trigger When, double Threshold, Command[] Comma
 
 public sealed class FlightScript
 {
-    record Plan(int Version, string World, JsonElement Blueprint, Instruction[] Steps);
+    record Plan(int Version, string World, JsonElement Blueprint, Instruction[] Steps, double LaunchHour = 12);
     public Simulation Sim { get; }
     readonly Instruction[] steps;
     public int Index { get; private set; }
@@ -38,7 +38,7 @@ public sealed class FlightScript
             throw new JsonException("Unsupported plan");
         var earth = JsonSerializer.Deserialize<Planet>(read(plan.World + ".json"))!;
         var catalog = Definition.Catalog(read("parts/catalog.json"));
-        Sim = new(earth, Blueprint.Parse(plan.Blueprint.GetRawText(), catalog));
+        Sim = new(earth, Blueprint.Parse(plan.Blueprint.GetRawText(), catalog), null, plan.LaunchHour);
         steps = plan.Steps;
     }
     public IReadOnlyList<Signal> Tick()

@@ -41,7 +41,7 @@ public sealed partial class Simulation
         for (int i = 0; i < ticks; i++) result.AddRange(Tick());
         return new(State, Math.Max(0, accumulator / Step), result.AsReadOnly());
     }
-    public WorldState State => new(Time, Warp, Focus, new(1, 0), Earth, CanWarp,
+    public WorldState State => new(Time, Warp, Focus, Sun, Earth, CanWarp,
         Array.AsReadOnly(fleet.Select(SnapshotOf).ToArray()), Array.AsReadOnly(destroyed.ToArray()));
     PartState PartOf(Craft b, Piece p, bool exists = true)
     {
